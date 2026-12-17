@@ -37,3 +37,11 @@ export function formatHand(cards: readonly Card[]): string {
 export const formatAuction = (auction: readonly Call[]): string => auction.join(" ");
 
 export const contractText = (c: Contract): string => callText(`${c.level}${c.strain}` as Call) + c.doubled;
+
+/** "♠A7 ♥J8763 ♦QJ54 ♣93" (a void is "♠—"), for showing a whole hand in one line. */
+export function handText(cards: readonly Card[]): string {
+  return SUITS.map((s) => {
+    const ranks = sortCards(cards.filter((c) => c[1] === s)).map((c) => rankText(c[0] as Rank)).join("");
+    return SUIT_SYMBOL[s] + (ranks === "" ? "—" : ranks);
+  }).join(" ");
+}

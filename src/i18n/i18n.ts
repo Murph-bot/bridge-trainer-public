@@ -1,5 +1,6 @@
 import glossaryRaw from "../../data/i18n-glossary.json";
 import appRaw from "./app-strings.json";
+import ruleTextElRaw from "./rule-text-el.json";
 import { formatMsg } from "../lead/messages.ts";
 import type { MsgRef } from "../lead/explain.ts";
 
@@ -96,3 +97,9 @@ export function t(key: string, params?: Record<string, string | number>, plural 
 }
 
 export const tMsg = (m: MsgRef): string => t(m.key, m.params);
+
+/** Greek wording of the lead rules, by rule id (the rule files keep the book's English). */
+export const RULE_TEXT_EL: Readonly<Record<string, string>> = ruleTextElRaw;
+
+/** A lead rule's text in the current language; English when no translation exists yet. */
+export const ruleText = (ruleId: string, en: string): string => (lang === "el" ? (RULE_TEXT_EL[ruleId] ?? en) : en);

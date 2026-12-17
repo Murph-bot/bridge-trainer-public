@@ -16,9 +16,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
   return el;
 }
 
-const SUIT_RE = /([♠♥♦♣])(10|[AKQJ2-9])?/g;
+const SUIT_RE = /([♠♥♦♣])((?:10|[AKQJ2-9])+)?/g;
 
-/** Text with suit symbols (and the rank after them) coloured by suit. */
+/** Text with suit symbols (and the ranks after them, as in ♥876) coloured by suit. */
 export function suited(text: string): DocumentFragment {
   const frag = document.createDocumentFragment();
   let last = 0;

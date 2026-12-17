@@ -40,13 +40,16 @@ try {
   const forbidden = /τιμή|τιμές|Αντιμπίντ/i;
 
   await page.goto(url);
-  await tid("hand-input").waitFor();
+  await tid("contract-line").waitFor();
+  ok(/#s=\d+$/.test(page.url()), `opens straight into a random problem: ${page.url()}`);
   ok((await page.locator("html").getAttribute("lang")) === "el", "Greek by default");
   const h2 = (await page.locator("h2").first().textContent()) ?? "";
   ok(/[Α-Ωα-ωά-ώ]{4,}/.test(h2), `Greek label renders: "${h2.trim()}"`);
   ok(!forbidden.test(await page.locator("body").innerText()), "no forbidden words (page)");
 
   // Sample hand (our own): West leads against 1NT-3NT by South; South deals so the auction reads 1NT P 3NT P P P.
+  // The editor folds away beside the quiz; open it to type our own problem.
+  await tid("editor-toggle").click();
   await tid("dealer-select").selectOption("S");
   await tid("hand-input").fill("S:K9 H:Q8642 D:AJ73 C:85");
   await tid("auction-input").fill("1N P 3N P P P");
@@ -59,6 +62,9 @@ try {
   const n = await sampleN();
   ok(n >= 200, `deals analysed: ${n}`);
   ok(!forbidden.test(await page.locator("body").innerText()), "no forbidden words (results)");
+  ok((await tid("verdict-band").count()) === 1, "verdict banner shown");
+  ok((await tid("next-btn").count()) === 1, "next problem button under the result");
+  ok((await tid("progress-summary").count()) === 1, "progress panel records the problem");
   await page.screenshot({ path: `${OUT}/smoke-el.png`, fullPage: true });
 
   await tid("lang-en").click();
@@ -74,6 +80,13 @@ try {
   const n2 = await sampleN();
   ok(n2 >= 200, `random problem analysed with ${n2} deals`);
   await page.screenshot({ path: `${OUT}/smoke-en.png`, fullPage: true });
+
+  await tid("next-btn").click();
+  ok((await tid("results").count()) === 0, "next problem clears the result");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  ok(handTop < 900, `phone: the hand is near the top (${Math.round(handTop)}px)`);
+  await page.screenshot({ path: `${OUT}/smoke-phone.png`, fullPage: true });
 
   ok(errors.length === 0, `no console errors${errors.length ? ": " + errors.join(" | ") : ""}`);
 } catch (e) {
