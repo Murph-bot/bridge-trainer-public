@@ -4,7 +4,7 @@ import glossaryRaw from "../../data/i18n-glossary.json";
 import { EXPLAIN_KEYS } from "../lead/explain.ts";
 import { EXPLAIN_EN } from "../lead/messages.ts";
 import appRaw from "./app-strings.json";
-import { buildTable, DEV_MARK, resolve, TABLE } from "./i18n.ts";
+import { buildTable, DEV_MARK, resolve, RULE_TEXT_EL, TABLE } from "./i18n.ts";
 
 const walk = (dir: URL): URL[] =>
   readdirSync(dir).flatMap((n) => {
@@ -100,5 +100,12 @@ describe("acceptance: T12 i18n", () => {
 
   it("an unknown key is shown loudly", () => {
     expect(resolve(TABLE, "no.such.key", { lang: "en", dev: false })).toBe("⟦no.such.key⟧");
+  });
+});
+
+describe("lead rule translations", () => {
+  it("every public lead rule has Greek wording", async () => {
+    const rules = (await import("../../data/lead-rules.json")).default as { id: string }[];
+    for (const r of rules) expect(RULE_TEXT_EL[r.id], r.id).toBeTruthy();
   });
 });

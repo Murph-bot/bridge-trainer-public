@@ -4,9 +4,11 @@ import { FEW_DEALS } from "../lead/explain.ts";
 import type { MsgRef } from "../lead/explain.ts";
 import type { PoolResult } from "../dd/pool.ts";
 import type { Scoring } from "../rules/types.ts";
-import { t, tMsg } from "../i18n/i18n.ts";
+import { ruleText, t, tMsg } from "../i18n/i18n.ts";
 import { h, suited } from "./dom.ts";
-import { cardText, rankText } from "./format.ts";
+import { cardText, handText, rankText, seatName } from "./format.ts";
+import { pickSampleDeals } from "./samples.ts";
+import type { SampleDeal } from "./samples.ts";
 
 export type RunStatus = "idle" | "running" | "done" | "cancelled" | "impossible" | "error";
 
@@ -25,6 +27,7 @@ export interface ResultsInput {
   userCard: Card;
   scoring: Scoring;
   defeatOnly: boolean;
+  onNext: () => void;
 }
 
 const pct = (x: number, digits = 1): string => (x * 100).toFixed(digits);
@@ -44,12 +47,8 @@ export const groupText = (cards: readonly Card[]): string => cardText(cards[0]!)
 const stat = (label: string, value: string, testid: string, sub?: string): HTMLElement =>
   h("div", { class: "stat" }, h("div", { class: "stat-label" }, label), h("div", { class: "stat-value", testid: testid }, value), sub ? h("div", { class: "stat-sub" }, sub) : null);
 
-function ratingBand(r: number): string {
-  return r >= 80 ? "good" : r >= 50 ? "mid" : "bad";
-}
-
 function row(label: string, cells: (string | Node)[], cls = ""): HTMLElement {
-  return h("tr", { class: cls }, h("th", { scope: "row" }, label), cells.map((c) => h("td", {}, c)));
+  return h("tr", { class: cls }, h("th", { scope: "row" }, suited(label)), cells.map((c) => h("td", {}, c)));
 }
 
 function sampleDetails(a: Analysis, run: RunView, scoring: Scoring): HTMLElement {
@@ -69,7 +68,7 @@ function sampleDetails(a: Analysis, run: RunView, scoring: Scoring): HTMLElement
   const dec = a.explanation.decision;
   if (dec) add(t("sample.scheme"), t("sample.schemeValue", { k: dec.noiseK }), "sample-weights");
   else add(t("sample.weights"), `${Math.round(w.dd * 100)}% / ${Math.round(w.rules * 100)}%`, "sample-weights");
-  add(t("sample.metric"), `${w.metric} (${scoring})`, "sample-metric");
+  add(t("sample.metric"), w.metric.toUpperCase() === scoring ? t(`unit.${scoring.toLowerCase()}`) : `${w.metric} (${t(`unit.${scoring.toLowerCase()}`)})`, "sample-metric");
   return dl;
 }
 
@@ -103,22 +102,82 @@ function textbook(a: Analysis): HTMLElement {
         "li",
         { class: `rule ${r.relation}`, testid: `rule-${r.ruleId}` },
         h("div", {}, h("strong", {}, r.ruleId), " · ", t(`res.relation.${r.relation}`), " · ", t(`res.evidence.${r.evidence}`)),
-        h("div", { class: "rule-text" }, r.text),
+        h("div", { class: "rule-text" }, ruleText(r.ruleId, r.text)),
       ),
     ),
   );
 }
 
+/** Verdict keys that mean the user's card is (one of) the best leads. */
+const BEST_VERDICTS = new Set(["explain.verdict.best", "explain.verdict.equalBest", "explain.verdict.ddBest", "explain.verdict.noiseRule"]);
+
+export const isBestLead = (a: Analysis, userCard: Card): boolean => BEST_VERDICTS.has(a.explanation.verdict.key) || (a.rate.options[0]?.cards.includes(userCard) ?? false);
+
+function band(a: Analysis, userCard: Card): "best" | "good" | "mid" | "bad" {
+  if (isBestLead(a, userCard)) return "best";
+  const r = a.rate.ratingPct;
+  return r >= 80 ? "good" : r >= 50 ? "mid" : "bad";
+}
+
+/** Rules score at or below this means no lead rule speaks for the option; at or above SUPPORTED one does. */
+const UNSUPPORTED = 0.1;
+const SUPPORTED = 0.5;
+
+/**
+ * Item 4: the double-dummy best lead has no rule behind it while another lead does. Double dummy defenders never guess,
+ * so such a lead (an unsupported ace, a short-suit stab) often scores better than it plays at the table.
+ */
+export function ddOnlyWarning(a: Analysis): { best: Card[]; alt: Card[] } | null {
+  const opts = a.rate.options;
+  const best = opts[0];
+  if (!best || best.sR > UNSUPPORTED) return null;
+  const alt = opts.find((o) => o.sR >= SUPPORTED);
+  return alt ? { best: best.cards, alt: alt.cards } : null;
+}
+
+const SEAT_ORDER = ["N", "E", "S", "W"] as const;
+
+function dealView(d: SampleDeal, leader: string, userCard: Card, bestCard: Card, need: number): HTMLElement {
+  const same = userCard === bestCard;
+  const caption = same
+    ? t(d.userTricks >= need ? "res.deals.bestBeats" : "res.deals.bestFails", { card: cardText(userCard) })
+    : t(`res.deals.${d.kind}`, { card: cardText(userCard), best: cardText(bestCard) });
+  const tricks = same
+    ? t("res.deals.tricksOne", { card: cardText(userCard), u: d.userTricks, need })
+    : t("res.deals.tricks", { card: cardText(userCard), best: cardText(bestCard), u: d.userTricks, b: d.bestTricks, need });
+  const hands = SEAT_ORDER.map((seat) =>
+    h(
+      "div",
+      { class: `deal-hand ${seat === leader ? "you" : ""}` },
+      h("span", { class: "deal-seat" }, seatName(seat), seat === leader ? ` (${t("res.deals.you")})` : ""),
+      h("span", { class: "deal-cards" }, suited(handText(d.deal[seat]))),
+    ),
+  );
+  return h("li", { class: `deal ${d.kind}` }, h("p", {}, h("strong", {}, suited(caption))), h("p", { class: "muted" }, suited(tricks)), h("div", { class: "deal-hands" }, hands));
+}
+
+function sampleDealsView(a: Analysis, run: RunView, userCard: Card): HTMLElement | null {
+  const solved = run.solved;
+  if (!solved || solved.dd.length === 0) return null;
+  const need = 8 - a.contract.level;
+  const bestCard = a.rate.options[0]?.cards.includes(userCard) ? userCard : a.rate.bestCard;
+  const picks = pickSampleDeals(solved.deals, solved.dd, userCard, bestCard, need);
+  if (picks.length === 0) return null;
+  return h("div", { testid: "sample-deals" }, h("h3", {}, t("res.deals.title")), h("ul", { class: "deals" }, picks.map((d) => dealView(d, a.leader, userCard, bestCard, need))));
+}
+
 export function renderResults(inp: ResultsInput): HTMLElement {
   const { run, userCard, scoring, defeatOnly } = inp;
   const root = h("section", { class: "panel results", testid: "results" }, h("h2", {}, t("res.title")));
+  const next = (): HTMLElement => h("button", { type: "button", class: "primary next", testid: "next-btn", onclick: () => inp.onNext() }, t("res.next"));
   if (run.status === "impossible") {
     root.append(h("p", { class: "error", testid: "impossible-msg" }, t("res.impossible")));
     if (run.conflicts.length > 0) root.append(h("h3", {}, t("res.conflicts")), h("ul", { class: "conflicts" }, run.conflicts.map((c) => h("li", {}, c))));
+    root.append(next());
     return root;
   }
   if (run.status === "error") {
-    root.append(h("p", { class: "error", testid: "error-msg" }, t("run.error", { message: run.message ?? "" })));
+    root.append(h("p", { class: "error", testid: "error-msg" }, t("run.error", { message: run.message ?? "" })), next());
     return root;
   }
   const a = run.analysis;
@@ -134,63 +193,88 @@ export function renderResults(inp: ResultsInput): HTMLElement {
   if (run.status === "cancelled") body.append(h("p", { class: "notice" }, t("run.cancelled", { n: a.sample.n })));
   if (defeatOnly) body.append(h("p", { class: "muted" }, t("res.defeatOnlyNote")));
 
+  // Item 6: one verdict first; the engine's own scores move into the details fold.
+  const b = band(a, userCard);
+  const mine = r.options.find((o) => o.cards.includes(userCard));
+  const lossText =
+    b === "best" || !mine
+      ? t("res.isBest")
+      : scoring === "IMP"
+        ? t("res.behind.imp", { loss: mine.loss.toFixed(2), best: cardText(r.bestCard) })
+        : t("res.behind.mp", { loss: pct(mine.loss), best: cardText(r.bestCard) });
   body.append(
     h(
       "div",
-      { class: "rating-row" },
+      { class: `verdict-banner ${b}`, testid: "rating-box" },
       h(
         "div",
-        { class: `rating ${ratingBand(r.ratingPct)}`, testid: "rating-box" },
-        h("div", { class: "stat-label" }, t("res.rating", { card: cardText(userCard) })),
-        h("div", { class: "rating-value", testid: "rating" }, `${r.ratingPct}%`),
+        { class: "verdict-main" },
+        h("div", { class: "verdict-band", testid: "verdict-band" }, t(`res.band.${b}`)),
+        h("div", { class: "verdict-loss" }, suited(lossText)),
         h("div", { class: "bar" }, h("div", { class: "bar-fill", style: `width:${r.ratingPct}%` })),
       ),
-      stat(t("res.sDD"), `${Math.round(r.sDD * 100)}%`, "sdd", e.decision ? t("res.ddDecides") : t("res.weightNote", { w: Math.round(e.weights.dd * 100) })),
-      stat(t("res.sR"), `${Math.round(r.sREffective * 100)}%`, "sr", e.decision ? t("res.rulesTieBreak") : t("res.weightNote", { w: Math.round(e.weights.rules * 100) })),
+      h("div", { class: "verdict-score" }, h("div", { class: "stat-label" }, suited(t("res.rating", { card: cardText(userCard) }))), h("div", { class: "rating-value", testid: "rating" }, `${r.ratingPct}%`)),
     ),
+    h("div", { class: "row next-row" }, next(), h("span", { class: "muted" }, t("quiz.shortcut"))),
   );
 
+  const warn = ddOnlyWarning(a);
+  if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
+
   body.append(
-    h("h3", {}, t("res.compare")),
-    h(
-      "div",
-      { class: "table-wrap" },
-      h(
-        "table",
-        { class: "grid" },
-        h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, t("res.col.pdef")), defeatOnly ? null : h("th", {}, t("res.col.edef")))),
-        h(
-          "tbody",
-          {},
-          row(`${t("res.yourLead")} ${cardText(userCard)}`, [h("span", { testid: "pdef-user" }, `${pct(r.pDefUser)}%`), ...(defeatOnly ? [] : [h("span", { testid: "edef-user" }, trick(r.eDefUser))])], "user"),
-          row(`${t("res.bestLead")} ${cardText(r.bestCard)}`, [h("span", { testid: "pdef-best" }, `${pct(r.pDefBest)}%`), ...(defeatOnly ? [] : [h("span", { testid: "edef-best" }, trick(r.eDefBest))])], "best"),
-        ),
-      ),
-    ),
-    h("h3", {}, t("res.top3")),
-    h(
-      "ol",
-      { class: "top3", testid: "top3" },
-      r.top.map((o, i) =>
-        h("li", { testid: `top-lead-${i}` }, suited(groupText(o.cards)), ` — ${pct(o.pDef)}%`, defeatOnly ? "" : `, ${trick(o.eDef)}`),
-      ),
-    ),
     h("h3", {}, t("res.verdict")),
     h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
   );
-  for (const b of e.biases) body.append(h("p", { class: "muted" }, renderMsg(b)));
+  for (const x of e.biases) body.append(h("p", { class: "muted" }, renderMsg(x)));
   body.append(
     h("h3", {}, t("res.cardNote")),
     h("p", { testid: "card-note" }, suited(e.cardAdvice ? renderMsg(e.cardAdvice) : t("res.cardOk"))),
     ...(e.signal ? [h("p", { testid: "signal-note" }, renderMsg(e.signal))] : []),
     h("h3", {}, t("res.textbook")),
     textbook(a),
-    h("h3", {}, t("res.table")),
-    leadTable(a, userCard, scoring, defeatOnly),
-    h("h3", {}, t("sample.title")),
-    sampleDetails(a, run, scoring),
   );
-  if (e.notes.length > 0) body.append(h("ul", { class: "muted notes" }, e.notes.map((n) => h("li", {}, renderMsg(n)))));
+  if (!defeatOnly) {
+    const deals = sampleDealsView(a, run, userCard);
+    if (deals) body.append(deals);
+  }
+  body.append(h("h3", {}, t("res.table")), leadTable(a, userCard, scoring, defeatOnly));
+  const group = r.options.find((o) => o.cards.length > 1);
+  if (group) body.append(h("p", { class: "muted", testid: "equiv-note" }, suited(t("res.equivNote", { example: groupText(group.cards) }))));
+
+  body.append(
+    h(
+      "details",
+      { class: "engine-details", testid: "engine-details" },
+      h("summary", {}, t("res.details")),
+      h(
+        "div",
+        { class: "rating-row" },
+        stat(t("res.sDD"), `${Math.round(r.sDD * 100)}%`, "sdd", e.decision ? t("res.ddDecides") : t("res.weightNote", { w: Math.round(e.weights.dd * 100) })),
+        stat(t("res.sR"), `${Math.round(r.sREffective * 100)}%`, "sr", e.decision ? t("res.rulesTieBreak") : t("res.weightNote", { w: Math.round(e.weights.rules * 100) })),
+      ),
+      h("h3", {}, t("res.compare")),
+      h(
+        "div",
+        { class: "table-wrap" },
+        h(
+          "table",
+          { class: "grid" },
+          h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, t("res.col.pdef")), defeatOnly ? null : h("th", {}, t("res.col.edef")))),
+          h(
+            "tbody",
+            {},
+            row(`${t("res.yourLead")} ${cardText(userCard)}`, [h("span", { testid: "pdef-user" }, `${pct(r.pDefUser)}%`), ...(defeatOnly ? [] : [h("span", { testid: "edef-user" }, trick(r.eDefUser))])], "user"),
+            row(`${t("res.bestLead")} ${cardText(r.bestCard)}`, [h("span", { testid: "pdef-best" }, `${pct(r.pDefBest)}%`), ...(defeatOnly ? [] : [h("span", { testid: "edef-best" }, trick(r.eDefBest))])], "best"),
+          ),
+        ),
+      ),
+      h("h3", {}, t("res.top3")),
+      h("ol", { class: "top3", testid: "top3" }, r.top.map((o, i) => h("li", { testid: `top-lead-${i}` }, suited(groupText(o.cards)), ` — ${pct(o.pDef)}%`, defeatOnly ? "" : `, ${trick(o.eDef)}`))),
+      h("h3", {}, t("sample.title")),
+      sampleDetails(a, run, scoring),
+      e.notes.length > 0 ? h("ul", { class: "muted notes" }, e.notes.map((n) => h("li", {}, renderMsg(n)))) : null,
+    ),
+  );
   root.append(body);
   return root;
 }

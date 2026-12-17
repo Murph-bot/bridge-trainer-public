@@ -16,9 +16,11 @@ import { h, suited } from "./dom.ts";
 import { callText, contractText, formatAuction, formatHand, rankText, SUIT_SYMBOL, seatName, sideName, sortCards } from "./format.ts";
 import { generateProblem } from "./random.ts";
 import type { RandomProblem } from "./random.ts";
-import { renderAbout, renderMsg, renderResults } from "./results.ts";
+import { isBestLead, renderAbout, renderMsg, renderResults } from "./results.ts";
 import type { RunView } from "./results.ts";
 import { OPPONENT_SYSTEM, PARTNERSHIP_SYSTEM, profilesFor } from "./systems.ts";
+import { FAMILIES, average, emptyStats, familyOf, loadStats, record, saveStats, weakest } from "./stats.ts";
+import type { Stats } from "./stats.ts";
 import { parseAuctionText, parseHandText } from "./text.ts";
 
 /** First solve of a problem; more deals are added automatically while the two best leads are within noise (lead-config.json "adaptive"). */
@@ -42,6 +44,9 @@ interface State {
   wDD: number | null;
   random: RandomProblem | null;
   randomFailed: boolean;
+  /** The first card picked for this problem: only that lead counts towards the progress panel. */
+  firstPick: Card | null;
+  recorded: boolean;
 }
 
 interface Derived {
@@ -72,7 +77,15 @@ const fresh = (): State => ({
   wDD: null,
   random: null,
   randomFailed: false,
+  firstPick: null,
+  recorded: false,
 });
+
+/** Random problems are shareable as #s=<seed>. */
+const HASH_RE = /^#s=(\d{1,10})$/;
+const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
+/** Seeds tried one after another when a seed yields no usable problem. */
+const SEED_TRIES = 20;
 
 const idleRun = (): RunView => ({ status: "idle", targetDeals: DEALS_DEFAULT, wallMs: 0, conflicts: [] });
 
@@ -81,6 +94,7 @@ const conflictsOf = (prep: Prepared): string[] => SEATS.flatMap((s) => prep.job.
 
 export function mountApp(root: HTMLElement): void {
   const state = fresh();
+  let stats: Stats = loadStats();
   let run = idleRun();
   let derived: Derived;
   let cache: Cache | null = null;
@@ -105,7 +119,7 @@ export function mountApp(root: HTMLElement): void {
   let rerunBtn: HTMLButtonElement;
   let refineBtn: HTMLButtonElement;
   let cancelBtn: HTMLButtonElement;
-  const slot: Record<"handErrors" | "count" | "picker" | "auctionErrors" | "auctionTable" | "bidBox" | "contract" | "random" | "hand" | "results", HTMLElement> = {} as never;
+  const slot: Record<"handErrors" | "count" | "picker" | "auctionErrors" | "bidBox" | "contract" | "random" | "hand" | "results" | "headline" | "progress" | "chip", HTMLElement> = {} as never;
 
   const slam = (): boolean => (derived.check.contract?.level ?? 0) >= 6;
 
@@ -203,6 +217,7 @@ export function mountApp(root: HTMLElement): void {
       if (id !== runId) return;
       cache = { key, solved: contiguous(res.solved) };
       run = { status: ctl.signal.aborted ? "cancelled" : "done", targetDeals: deals, wallMs: performance.now() - t0, analysis: res, solved: res.solved, conflicts: [] };
+      maybeRecord();
     } catch (e) {
       if (id !== runId) return;
       const message = e instanceof Error ? e.message : String(e);
@@ -222,6 +237,7 @@ export function mountApp(root: HTMLElement): void {
     } else if (!forceNew && cache?.key === dealKey()) {
       stop();
       rerate(p);
+      maybeRecord();
       const prep = prepare(p, settings(cache.solved.deals.length, true));
       if (state.wDD === null && !state.defeatOnly && cache.solved.deals.length < defaultRulebook().config.adaptive.cap && needsMoreDeals([{ p, prep }], cache.solved, defaultRulebook())) {
         void start(p, cache.solved.deals.length, cache.solved, true);
@@ -235,6 +251,17 @@ export function mountApp(root: HTMLElement): void {
     refreshResults();
   }
 
+  /** Item 3: the first lead of each problem goes into the progress panel once its analysis is done. */
+  function maybeRecord(): void {
+    const a = run.analysis;
+    const c = derived.check.contract;
+    if (run.status !== "done" || state.recorded || !a || !c || !state.firstPick || state.userCard !== state.firstPick) return;
+    stats = record(stats, familyOf(c), a.rate.ratingPct, isBestLead(a, state.firstPick));
+    saveStats(stats);
+    state.recorded = true;
+    refreshProgress();
+  }
+
   // ---- state changes ------------------------------------------------------------------------------------------------
 
   /** Anything that changes the problem itself: the old lead and result no longer apply. */
@@ -242,6 +269,8 @@ export function mountApp(root: HTMLElement): void {
     stop();
     state.disciplinedTouched = false;
     state.userCard = null;
+    state.firstPick = null;
+    state.recorded = false;
     run = idleRun();
     recompute();
     refreshInput();
@@ -249,9 +278,15 @@ export function mountApp(root: HTMLElement): void {
     refreshResults();
   }
 
+  /** A hand-made problem has no seed to share. */
+  function clearHash(): void {
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  }
+
   function setHand(cards: Card[], fromInput: boolean): void {
     state.hand = cards;
     state.random = null;
+    clearHash();
     if (!fromInput) handInput.value = formatHand(cards);
     problemChanged();
   }
@@ -259,12 +294,16 @@ export function mountApp(root: HTMLElement): void {
   function setAuction(calls: Call[], fromInput: boolean): void {
     state.auction = calls;
     state.random = null;
+    clearHash();
     if (!fromInput) auctionInput.value = formatAuction(calls);
     problemChanged();
   }
 
-  function loadRandom(seed: number): void {
-    const p = generateProblem(seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
+  /** `tries` > 1 moves on to the next seeds when one gives no usable problem (the explicit "use this seed" path tries one). */
+  function loadRandom(first: number, tries = 1): void {
+    let seed = first;
+    let p = generateProblem(seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
+    for (let i = 1; !p && i < tries; i++) p = generateProblem(++seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
     state.seed = seed;
     seedInput.value = String(seed);
     state.randomFailed = p === null;
@@ -278,12 +317,20 @@ export function mountApp(root: HTMLElement): void {
       auctionInput.value = formatAuction(p.auction);
       dealerSelect.value = p.dealer;
       vulSelect.value = p.vul;
+      history.replaceState(null, "", `#s=${seed}`);
     }
     problemChanged();
   }
 
+  /** Item 2: straight on to a fresh random problem, scrolled back to the top of the quiz. */
+  function nextProblem(): void {
+    loadRandom(randomSeed(), SEED_TRIES);
+    slot.headline.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }
+
   function pickLead(card: Card): void {
     state.userCard = card;
+    state.firstPick ??= card;
     refreshHand();
     evaluate();
   }
@@ -302,22 +349,16 @@ export function mountApp(root: HTMLElement): void {
     const auctionMsgs = [...parsedAuction.errors, ...derived.check.errors];
     slot.auctionErrors.replaceChildren(errorList(auctionMsgs, "validation-auction"));
 
-    slot.auctionTable.replaceChildren(auctionTable());
     slot.bidBox.replaceChildren(bidBox());
     slot.picker.replaceChildren(picker());
 
     const c = derived.check;
     slot.contract.replaceChildren(
       c.contract && c.leader
-        ? h(
-            "p",
-            { class: "contract", testid: "contract-line" },
-            suited(t("input.contractLine", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })),
-            h("br"),
-            h("span", { class: "muted" }, t("input.leaderNote", { leader: seatName(c.leader), side: sideName(c.leader) })),
-          )
+        ? h("p", { class: "contract" }, suited(t("input.contractLine", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })), h("br"), h("span", { class: "muted" }, t("input.leaderNote", { leader: seatName(c.leader), side: sideName(c.leader) })))
         : h("p", { class: "muted" }, t("input.noContract")),
     );
+    refreshHeadline();
 
     const r = state.random;
     slot.random.replaceChildren();
@@ -334,6 +375,49 @@ export function mountApp(root: HTMLElement): void {
       );
     }
     refreshHand();
+  }
+
+  /** Item 1: the problem itself, large, above the hand. */
+  function refreshHeadline(): void {
+    const c = derived.check;
+    const vulLabel = t(VULS.find(([v]) => v === state.vul)![1]);
+    slot.headline.replaceChildren(
+      c.contract && c.leader
+        ? h("p", { class: "headline", testid: "contract-line" }, suited(t("quiz.headline", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })))
+        : h("p", { class: "headline muted" }, t("input.noContract")),
+      h("p", { class: "muted meta" }, t("quiz.meta", { dealer: seatName(state.dealer), vul: vulLabel, scoring: state.scoring === "IMP" ? t("unit.imp") : t("unit.mp") }), state.random ? "" : ` · ${t("quiz.custom")}`),
+      auctionTable(),
+    );
+  }
+
+  /** Item 3: what the learner has played so far in this browser. */
+  function refreshProgress(): void {
+    const avg = stats.played ? Math.round(stats.sum / stats.played) : 0;
+    slot.chip.textContent = stats.played ? t("progress.summary", { played: stats.played, avg, best: stats.best }) : "";
+    if (stats.played === 0) {
+      slot.progress.replaceChildren(h("p", { class: "muted" }, t("progress.empty")));
+      return;
+    }
+    const recentAvg = Math.round(stats.recent.reduce((n, x) => n + x, 0) / Math.max(1, stats.recent.length));
+    const weak = weakest(stats);
+    slot.progress.replaceChildren(
+      h(
+        "div",
+        {},
+        h("p", { testid: "progress-summary" }, t("progress.summary", { played: stats.played, avg, best: stats.best })),
+        stats.recent.length >= 3 ? h("p", { class: "muted" }, t("progress.recent", { n: stats.recent.length, avg: recentAvg })) : null,
+        h(
+          "ul",
+          { class: "families" },
+          FAMILIES.filter((f) => stats.byFamily[f].n > 0).map((f) => {
+            const a = average(stats.byFamily[f])!;
+            return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, `${a}%`));
+          }),
+        ),
+        weak ? h("p", { class: "notice", testid: "progress-weakest" }, t("progress.weakest", { family: t(`progress.family.${weak}`) })) : null,
+        h("button", { type: "button", class: "link", testid: "progress-reset", onclick: () => { stats = emptyStats(); saveStats(stats); refreshProgress(); } }, t("progress.reset")),
+      ),
+    );
   }
 
   function auctionTable(): HTMLElement {
@@ -409,7 +493,7 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function refreshResults(): void {
-    slot.results.replaceChildren(state.userCard && run.status !== "idle" ? renderResults({ run, userCard: state.userCard, scoring: state.scoring, defeatOnly: state.defeatOnly }) : "");
+    slot.results.replaceChildren(state.userCard && run.status !== "idle" ? renderResults({ run, userCard: state.userCard, scoring: state.scoring, defeatOnly: state.defeatOnly, onNext: nextProblem }) : "");
   }
 
   function refreshControls(): void {
@@ -459,7 +543,7 @@ export function mountApp(root: HTMLElement): void {
     auctionInput.value = formatAuction(state.auction);
     dealerSelect = select(SEATS.map((s) => [s, seatName(s)] as [Seat, string]), state.dealer, "dealer-select", (v) => { state.dealer = v; state.random = null; problemChanged(); });
     vulSelect = select(VULS.map(([v, k]) => [v, t(k)] as [Vul, string]), state.vul, "vul-select", (v) => { state.vul = v; state.random = null; problemChanged(); });
-    scoringSelect = select<Scoring>([["IMP", t("IMP")], ["MP", t("matchpoint")]], state.scoring, "scoring-select", (v) => { state.scoring = v; recompute(); refreshControls(); evaluate(); });
+    scoringSelect = select<Scoring>([["IMP", t("IMP")], ["MP", t("matchpoint")]], state.scoring, "scoring-select", (v) => { state.scoring = v; recompute(); refreshHeadline(); refreshControls(); evaluate(); });
     seedInput = h("input", { type: "number", min: "0", step: "1", class: "text seed", testid: "seed-input", onchange: () => {
       const n = Math.floor(Number(seedInput.value));
       state.seed = Number.isFinite(n) && n >= 0 ? n : state.seed;
@@ -480,33 +564,47 @@ export function mountApp(root: HTMLElement): void {
     cancelBtn = h("button", { type: "button", testid: "cancel-btn", onclick: () => { controller?.abort(); } }, t("run.cancel"));
     const resetW = h("button", { type: "button", class: "link", testid: "weights-reset", onclick: () => { state.wDD = null; refreshControls(); evaluate(); } }, t("run.weightsReset"));
 
-    const left = h(
+    // Items 1, 8, 9: the quiz comes first (and first on phones); making a problem and the engine settings fold away beside it.
+    const quiz = h(
       "section",
-      { class: "panel input" },
-      h("h2", {}, t("input.title")),
+      { class: "panel quiz" },
+      h("div", { class: "quiz-top" }, h("h2", {}, t("input.title")), container("chip", "div", "muted chip"), h("button", { type: "button", class: "primary", testid: "random-btn", onclick: nextProblem }, t("quiz.new"))),
+      container("headline"),
+      container("hand", "div", "hand-panel"),
+      h("div", { class: "row run-row" }, rerunBtn, refineBtn, cancelBtn, progress),
+    );
+    const editor = h(
+      "details",
+      { class: "panel editor", testid: "editor" },
+      h("summary", { testid: "editor-toggle" }, t("editor.title")),
+      h("p", { class: "muted" }, t("editor.hint")),
       field(t("input.handText"), handInput, container("count", "div", "muted"), container("handErrors")),
       h("details", { class: "picker-details" }, h("summary", {}, t("input.picker")), container("picker")),
-      h("div", { class: "row" }, field(t("dealer"), dealerSelect), field(t("vulnerability"), vulSelect), field(t("input.scoring"), scoringSelect)),
+      h("div", { class: "row" }, field(t("dealer"), dealerSelect), field(t("vulnerability"), vulSelect)),
       field(t("input.auctionText"), auctionInput, container("auctionErrors")),
-      container("auctionTable"),
       h("details", { class: "picker-details", open: true }, h("summary", {}, t("input.bidBox")), container("bidBox")),
       container("contract"),
-      h("div", { class: "row random" }, field(t("input.seed"), seedInput), h("button", { type: "button", testid: "seed-use-btn", onclick: () => loadRandom(Number(seedInput.value) >= 0 ? Math.floor(Number(seedInput.value)) : 1) }, t("input.useSeed")), h("button", { type: "button", class: "primary", testid: "random-btn", onclick: () => loadRandom(Math.floor(Math.random() * 1_000_000_000)) }, t("input.random"))),
+      h("div", { class: "row random" }, field(t("input.seed"), seedInput), h("button", { type: "button", testid: "seed-use-btn", onclick: () => loadRandom(Number(seedInput.value) >= 0 ? Math.floor(Number(seedInput.value)) : 1) }, t("input.useSeed"))),
       container("random"),
     );
-    const controls = h(
-      "section",
-      { class: "panel controls" },
+    const settingsPanel = h(
+      "details",
+      { class: "panel controls", testid: "settings" },
+      h("summary", { testid: "settings-toggle" }, t("settings.title")),
+      field(t("input.scoring"), scoringSelect),
       h("div", { class: "row" }, h("label", { class: "check" }, defeatBox, t("run.defeatOnly")), h("label", { class: "check" }, discBox, t("run.disciplined")), discNote),
-      h("div", { class: "row slider-row" }, h("label", { class: "field grow" }, h("span", { class: "field-label" }, t("run.weights")), slider), sliderValue, resetW, sliderNote),
-      h("div", { class: "row" }, rerunBtn, refineBtn, cancelBtn, progress),
+      h("div", { class: "row slider-row" }, h("label", { class: "field grow" }, h("span", { class: "field-label" }, t("run.weights")), slider), sliderValue, resetW),
+      h("p", {}, sliderNote),
     );
-    const right = h("div", { class: "right" }, container("hand", "section", "panel hand-panel"), controls, container("results"), renderAbout());
+    const progressPanel = h("section", { class: "panel progress-panel", testid: "progress-panel" }, h("h2", {}, t("progress.title")), container("progress"));
+    const main = h("div", { class: "main-col" }, quiz, container("results"));
+    const side = h("aside", { class: "side" }, progressPanel, editor, settingsPanel, renderAbout());
 
     root.replaceChildren(
       h("header", { class: "top" }, h("div", {}, h("h1", {}, t("app.title")), h("p", { class: "muted" }, t("app.subtitle"))), h("div", { class: "langs", role: "group", "aria-label": t("app.language") }, langButton("el"), langButton("en"))),
-      h("main", { class: "layout" }, left, right),
+      h("main", { class: "layout" }, main, side),
     );
+    refreshProgress();
     recompute();
     refreshInput();
     refreshControls();
@@ -515,4 +613,12 @@ export function mountApp(root: HTMLElement): void {
 
   loadLang();
   build();
+  const shared = HASH_RE.exec(location.hash);
+  if (shared) loadRandom(Number(shared[1]), SEED_TRIES);
+  else nextProblem();
+  // Item 2: N for the next problem, unless the learner is typing.
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if ((e.key === "n" || e.key === "N") && !e.ctrlKey && !e.metaKey && !e.altKey && tag !== "INPUT" && tag !== "SELECT" && tag !== "TEXTAREA") nextProblem();
+  });
 }
