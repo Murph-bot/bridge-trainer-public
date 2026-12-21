@@ -1,5 +1,5 @@
 :root {
-  --bg: #f5f6f4;
+  --bg: #f3f1ea;
   --panel: #ffffff;
   --text: #1d2420;
   --muted: #5d6a63;
@@ -13,6 +13,10 @@
   --bad: #c4262e;
   --sel: #fff2c2;
   --tint: rgba(31, 111, 74, 0.12);
+  --felt: #17603f;
+  --felt-2: #0f4a30;
+  --card-bg: #fffdf8;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.06);
   font: 16px/1.45 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -34,6 +38,10 @@
     --bad: #ff6b6b;
     --sel: #5a4b12;
     --tint: rgba(58, 163, 118, 0.18);
+    --felt: #145236;
+    --felt-2: #0c3825;
+    --card-bg: #f4f1e8;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 }
 
@@ -200,4 +208,93 @@ button.next { font-weight: 700; padding: 8px 16px; }
   .headline { font-size: 1.1rem; }
   .verdict-score { text-align: left; }
   .families li { grid-template-columns: 8em 1fr 3em; }
+}
+
+/* ---- Design layer: card-table look, phone first ---------------------------------------------------------------- */
+body { -webkit-tap-highlight-color: transparent; }
+#app { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+.panel { border-radius: 14px; box-shadow: var(--shadow); border-color: transparent; }
+@media (prefers-color-scheme: dark) { .panel { border-color: var(--border); } }
+button { min-height: 40px; border-radius: 10px; }
+button.primary { font-weight: 700; }
+button:focus-visible, summary:focus-visible { outline: 3px solid var(--mid); outline-offset: 2px; }
+
+.top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo { display: inline-grid; grid-auto-flow: column; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--felt); font-size: 1.15rem; line-height: 1; padding: 0 6px; }
+.logo .black { color: #fff; }
+.logo .red { color: #ff8a8a; }
+h1 { font-size: 1.45rem; letter-spacing: -0.01em; }
+.subtitle { grid-column: 1 / -1; margin: 2px 0 0; }
+.langs { gap: 0; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--panel); }
+.langs button { border: 0; border-radius: 999px; min-height: 34px; padding: 4px 12px; font-size: 0.9em; background: none; }
+.langs button.lang.on { background: var(--accent); color: var(--accent-text); }
+
+/* The problem sits on green baize. */
+.felt { background: radial-gradient(ellipse at 50% 0%, var(--felt) 0%, var(--felt-2) 100%); color: #f4f7f2; border-radius: 12px; padding: 12px 14px 8px; margin: 10px 0 4px; }
+.felt .headline { margin: 0 0 2px; font-size: 1.2rem; line-height: 1.3; }
+.felt .meta, .felt .muted { color: rgba(244, 247, 242, 0.78); }
+.felt .red { color: #ff9a9a; }
+.felt .black { color: #fff; }
+.felt table.auction { margin: 8px 0 4px; }
+.felt table.auction th { color: rgba(244, 247, 242, 0.7); font-weight: 600; font-size: 0.82em; text-transform: uppercase; letter-spacing: 0.04em; border-bottom-color: rgba(255, 255, 255, 0.18); }
+.felt table.auction td { border-bottom-color: rgba(255, 255, 255, 0.1); font-weight: 600; padding: 4px; }
+
+/* The hand: real-looking cards, rank on top, pip below. */
+.hand-row { gap: 6px; margin: 8px 0; }
+.hand-row .suit-label { flex: 0 0 1.4em; font-size: 1.5em; }
+.card { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; flex: 0 1 50px; min-width: 38px; height: 64px; padding: 0; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); line-height: 1; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.card .rank { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.03em; }
+.card .pip { font-size: 0.95rem; margin-top: 4px; }
+.card.red { color: var(--red); }
+.card.black { color: #1b1f1d; }
+@media (prefers-color-scheme: dark) { .card.black { color: #1b1f1d; } .card.red { color: #c4262e; } }
+@media (hover: hover) { .card:hover:not(:disabled) { transform: translateY(-3px); } }
+.card:hover:not(:disabled):not(.selected) { border-color: var(--border); }
+.card:active:not(:disabled) { transform: translateY(-1px); }
+.card.selected, .card.selected.red, .card.selected.black { transform: translateY(-6px); background: var(--card-bg); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.18); }
+.card.selected.red { color: var(--red); }
+.card.selected.black { color: #1b1f1d; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+
+/* Result: verdict, then everything else folds. */
+.verdict-banner { border-radius: 14px; background: var(--panel); }
+.verdict-banner.best, .verdict-banner.good { background: linear-gradient(0deg, transparent, rgba(31, 138, 76, 0.07)); }
+.verdict-banner.bad { background: linear-gradient(0deg, transparent, rgba(196, 38, 46, 0.06)); }
+button.next { min-height: 48px; font-size: 1.05rem; padding: 8px 24px; }
+@media (max-width: 900px) {
+  .next-row { position: sticky; bottom: 0; z-index: 2; margin: 10px -14px 4px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--border); }
+  button.next { flex: 1 1 auto; }
+}
+.fold { border-top: 1px solid var(--border); }
+.fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 0; padding: 4px 2px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "+"; font-size: 1.3rem; color: var(--muted); font-weight: 400; }
+.fold[open] > summary::after { content: "–"; }
+.fold-body { padding: 0 0 12px; }
+.fold-body > h3:first-child { margin-top: 2px; }
+.trust { border: 0; padding: 0; margin: 0; }
+.engine-details > summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); }
+#app > main, .results { scroll-margin-top: 8px; }
+.verdict { margin: 10px 0 12px; }
+
+@media (max-width: 520px) {
+  #app { padding: 10px 10px calc(16px + env(safe-area-inset-bottom)); }
+  .panel { padding: 12px; }
+  .next-row { margin: 10px -12px 4px; padding-left: 12px; padding-right: 12px; }
+  .next-row .muted { display: none; }
+  .quiz-top .chip { display: none; }
+  h1 { font-size: 1.25rem; }
+  .subtitle { font-size: 0.85em; }
+  .langs button { padding: 4px 10px; }
+  .felt { margin-left: -2px; margin-right: -2px; }
+  .card { min-width: 34px; height: 58px; }
+  .card .rank { font-size: 1.15rem; }
+  .verdict-banner { padding: 12px; gap: 6px; }
+  .verdict-band { font-size: 1.3rem; }
+  .rating-value { font-size: 2.2rem; }
+  table.grid th { white-space: normal; vertical-align: bottom; font-size: 0.85em; }
+  table.grid th, table.grid td { padding: 5px 6px; }
+  table.grid .col-sr { display: none; }
+  .deal-hands { grid-template-columns: max-content 1fr; font-size: 0.92em; }
 }

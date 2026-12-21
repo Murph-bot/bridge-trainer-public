@@ -14,7 +14,7 @@ const port = await new Promise((resolve) => {
     s.close(() => resolve(port));
   });
 });
-const preview = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore" });
+const preview = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore" });
 const url = `http://127.0.0.1:${port}/`;
 for (let i = 0; i < 100; i++) {
   if (await fetch(url).then((r) => r.ok, () => false)) break;
@@ -89,6 +89,14 @@ try {
   const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
   ok(handTop < 900, `phone: the hand is near the top (${Math.round(handTop)}px)`);
   await page.screenshot({ path: `${OUT}/smoke-phone.png`, fullPage: true });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  ok(overflow <= 0, `phone: no sideways scrolling (${overflow}px)`);
+  const lead2 = page.locator('[data-testid^="lead-"]:not([data-testid^="lead-row"]):not([data-testid="lead-hint"]):not([data-testid="lead-table"])').first();
+  await lead2.click();
+  await settled();
+  ok((await tid("fold-table").getAttribute("open")) === null, "phone: details fold away under the verdict");
+  const next = await tid("next-btn").boundingBox();
+  ok(next !== null && next.y + next.height <= 844 + 1, "phone: Next is in thumb reach");
 
   ok(errors.length === 0, `no console errors${errors.length ? ": " + errors.join(" | ") : ""}`);
 } catch (e) {

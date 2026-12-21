@@ -74,7 +74,7 @@ function sampleDetails(a: Analysis, run: RunView, scoring: Scoring): HTMLElement
 
 function leadTable(a: Analysis, userCard: Card, scoring: Scoring, defeatOnly: boolean): HTMLElement {
   const unit = scoring === "IMP" ? t("unit.imp") : t("unit.mp");
-  const head = h("tr", {}, h("th", {}, t("res.col.lead")), h("th", {}, t("res.col.pdef")), defeatOnly ? null : h("th", {}, t("res.col.edef")), h("th", {}, `${t("res.col.loss")} (${unit})`), h("th", {}, t("res.col.sR")));
+  const head = h("tr", {}, h("th", {}, t("res.col.lead")), h("th", {}, t("res.col.pdef")), defeatOnly ? null : h("th", {}, t("res.col.edef")), h("th", {}, `${t("res.col.loss")} (${unit})`), h("th", { class: "col-sr" }, t("res.col.sR")));
   const rows = a.rate.options.map((o, i) => {
     const mine = o.cards.includes(userCard);
     const cls = [mine ? "user" : "", i === 0 ? "best" : ""].join(" ").trim();
@@ -85,7 +85,7 @@ function leadTable(a: Analysis, userCard: Card, scoring: Scoring, defeatOnly: bo
       h("td", {}, `${pct(o.pDef)}%`),
       defeatOnly ? null : h("td", {}, trick(o.eDef)),
       h("td", {}, scoring === "IMP" ? o.loss.toFixed(2) : pct(o.loss)),
-      h("td", {}, `${Math.round(o.sR * 100)}%`),
+      h("td", { class: "col-sr" }, `${Math.round(o.sR * 100)}%`),
     );
   });
   return h("div", { class: "table-wrap" }, h("table", { class: "grid", testid: "lead-table" }, h("thead", {}, head), h("tbody", {}, rows)));
@@ -153,7 +153,7 @@ function trustView(a: Analysis, userCard: Card): HTMLElement {
     else lines.push(t(a.sample.adaptive ? "res.trust.topClear" : "res.trust.top"));
   }
   lines.push(t("res.trust.seed", { seed: a.sample.seed }));
-  return h("div", { class: "trust", testid: "trust" }, h("h3", {}, t("res.trust.title")), h("ul", {}, lines.map((x) => h("li", {}, x))));
+  return h("div", { class: "trust", testid: "trust" }, h("ul", {}, lines.map((x) => h("li", {}, x))));
 }
 
 const SEAT_ORDER = ["N", "E", "S", "W"] as const;
@@ -184,7 +184,14 @@ function sampleDealsView(a: Analysis, run: RunView, userCard: Card): HTMLElement
   const bestCard = a.rate.options[0]?.cards.includes(userCard) ? userCard : a.rate.bestCard;
   const picks = pickSampleDeals(solved.deals, solved.dd, userCard, bestCard, need);
   if (picks.length === 0) return null;
-  return h("div", { testid: "sample-deals" }, h("h3", {}, t("res.deals.title")), h("ul", { class: "deals" }, picks.map((d) => dealView(d, a.leader, userCard, bestCard, need))));
+  return h("div", { testid: "sample-deals" }, h("ul", { class: "deals" }, picks.map((d) => dealView(d, a.leader, userCard, bestCard, need))));
+}
+
+/** Phones see the verdict and fold the rest; wide screens open the folds. */
+const wide = (): boolean => typeof matchMedia === "function" && matchMedia("(min-width: 901px)").matches;
+
+function fold(title: string, testid: string, ...content: (Node | string | null)[]): HTMLElement {
+  return h("details", { class: "fold", testid, open: wide() }, h("summary", {}, title), h("div", { class: "fold-body" }, content));
 }
 
 export function renderResults(inp: ResultsInput): HTMLElement {
@@ -242,26 +249,35 @@ export function renderResults(inp: ResultsInput): HTMLElement {
   const warn = ddOnlyWarning(a);
   if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
 
-  body.append(trustView(a, userCard));
   body.append(
-    h("h3", {}, t("res.verdict")),
     h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
   );
   for (const x of e.biases) body.append(h("p", { class: "muted" }, renderMsg(x)));
   body.append(
-    h("h3", {}, t("res.cardNote")),
-    h("p", { testid: "card-note" }, suited(e.cardAdvice ? renderMsg(e.cardAdvice) : t("res.cardOk"))),
-    ...(e.signal ? [h("p", { testid: "signal-note" }, renderMsg(e.signal))] : []),
-    h("h3", {}, t("res.textbook")),
-    textbook(a),
+    fold(t("res.trust.title"), "fold-trust", trustView(a, userCard)),
+    fold(
+      t("res.fold.why"),
+      "fold-why",
+      h("h3", {}, t("res.cardNote")),
+      h("p", { testid: "card-note" }, suited(e.cardAdvice ? renderMsg(e.cardAdvice) : t("res.cardOk"))),
+      e.signal ? h("p", { testid: "signal-note" }, renderMsg(e.signal)) : null,
+      h("h3", {}, t("res.textbook")),
+      textbook(a),
+    ),
   );
   if (!defeatOnly) {
     const deals = sampleDealsView(a, run, userCard);
-    if (deals) body.append(deals);
+    if (deals) body.append(fold(t("res.deals.title"), "fold-deals", deals));
   }
-  body.append(h("h3", {}, t("res.table")), leadTable(a, userCard, scoring, defeatOnly));
   const group = r.options.find((o) => o.cards.length > 1);
-  if (group) body.append(h("p", { class: "muted", testid: "equiv-note" }, suited(t("res.equivNote", { example: groupText(group.cards) }))));
+  body.append(
+    fold(
+      t("res.table"),
+      "fold-table",
+      leadTable(a, userCard, scoring, defeatOnly),
+      group ? h("p", { class: "muted", testid: "equiv-note" }, suited(t("res.equivNote", { example: groupText(group.cards) }))) : null,
+    ),
+  );
 
   body.append(
     h(
