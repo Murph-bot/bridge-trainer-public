@@ -275,7 +275,7 @@
   {
    "key": "vulnerability",
    "en": "Vulnerability",
-   "el": "Μανς (συνθήκη ευπάθειας)",
+   "el": "Μανς",
    "source": "ΔΚΑΜ 2017 definitions (laws-db/clauses.jsonl, Law 'Definitions')",
    "verified": false,
    "note": "ΔΚΑΜ defines Vulnerability under the word Μανς (sense 2). UI label wording unverified."
@@ -473,14 +473,14 @@
   {
    "key": "singleton",
    "en": "Singleton",
-   "el": "Σινγκλετόν",
+   "el": "Μονόφυλλο",
    "source": "unverified: common usage, not found in workspace sources",
    "verified": false
   },
   {
    "key": "void",
    "en": "Void",
-   "el": "Κενό",
+   "el": "Σικάν",
    "source": "unverified: common usage, not found in workspace sources",
    "verified": false,
    "note": "Wild Aggressor notes write «sican» (σικάν) next to void; confirm which the UI uses."
@@ -488,7 +488,7 @@
   {
    "key": "doubleDummy",
    "en": "Double dummy",
-   "el": "Διπλό ανοιχτό",
+   "el": "Ανοιχτά φύλλα",
    "source": "unverified: common usage, not found in workspace sources",
    "verified": false
   },
@@ -523,7 +523,7 @@
   {
    "key": "leadRating",
    "en": "Lead rating",
-   "el": "Βαθμολογία εξόδου",
+   "el": "Βαθμολογία αντάμ",
    "source": "unverified: common usage, not found in workspace sources",
    "verified": false
   }

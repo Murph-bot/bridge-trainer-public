@@ -48,6 +48,8 @@ export function holdingMatcher(raw: string): Holding | null {
   const n = /^AK \+ (\d+) or more cards/.exec(text);
   if (n) return (r) => r[0] === "A" && r[1] === "K" && r.length >= Number(n[1]);
   if (/^no honour above T/.test(text)) return (r) => !HONOURS.includes(r[0]!);
+  if (/^honour,\s*3 cards$/.test(text)) return (r) => r.length === 3 && HONOURS.includes(r[0]!);
+  if (/^honour,\s*4\+ cards$/.test(text)) return (r) => r.length >= 4 && HONOURS.includes(r[0]!);
   const others = /^honour \+ (\d+) or more others/.exec(text);
   if (others) return (r) => HONOURS.includes(r[0]!) && r.slice(1).every((x) => !HONOURS.includes(x)) && r.length >= Number(others[1]) + 1;
   const interior = /^honour \+ T interior \(([^)]*)\)/.exec(text);
@@ -77,6 +79,7 @@ const rankIndexCard = (spec: string, ranks: readonly Rank[]): Rank[] | null => {
   const t = norm(spec).toLowerCase();
   if (t === "the card" || t === "top" || t === "the singleton") return [ranks[0]!];
   if (t === "lowest" || t === "low") return [ranks.at(-1)!];
+  if (t === "3rd best") return ranks.length >= 3 ? [ranks[2]!] : null;
   if (t === "4th best") return ranks.length >= 4 ? [ranks[3]!] : null;
   if (t === "2nd highest") return ranks.length >= 2 ? [ranks[1]!] : null;
   const hi = /^([akqjt98765432])(?: or ([akqjt]))?$/.exec(t);

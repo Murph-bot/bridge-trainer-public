@@ -45,3 +45,12 @@ export function handText(cards: readonly Card[]): string {
     return SUIT_SYMBOL[s] + (ranks === "" ? "—" : ranks);
   }).join(" ");
 }
+
+/** Formats a 0..100 rating as a grade number out of 10 (e.g. 100 -> "10", 80 -> "8", 79 -> "7.9", 0 -> "0"). */
+export function gradeNumber(pct: number): string {
+  const tenths = Math.round(Math.max(0, Math.min(100, pct)));
+  return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1);
+}
+
+/** Formats a 0..100 rating as a grade out of 10 (e.g. "10/10", "7.9/10"). */
+export const gradeText = (pct: number): string => `${gradeNumber(pct)}/10`;

@@ -963,11 +963,11 @@ def carding(profile):
         return None
     return {
         "source": src(CC, "p.1 Leads and signals"),
-        "leadStyle": {"suit": "2nd/4th", "nt": "2nd/4th", "inPartnersSuit": "2nd/4th", "subsequent": "2nd from 3, high from 2"},
+        "leadStyle": {"suit": "3rd/4th from honour; 2nd from bad suits", "nt": "3rd/4th from honour; 2nd from bad suits", "inPartnersSuit": "3rd/4th from honour; 2nd from bad suits", "subsequent": "2nd from 3, high from 2"},
         "honourLeads": {
-            "suit": {"A": "AKx(x) or A without K", "K": "AK doubleton or KQ+", "Q": "AQJ10(+), QJx", "J": "J109(+)", "10": "H10x(x), 10x", "9": "109x(x), 9x, 9"},
-            "nt": {"A": "AK+ and count", "K": "AK for attitude", "Q": "QJ(x)", "J": "J10(+)", "10": "H10(x), 10x", "9": "109x(+), 109"}},
-        "spotLeads": {"hiX": {"suit": "xXx(x), 10xxx (2nd)", "nt": "xXx(x)"}, "loX": {"suit": "HxX, HxxX", "nt": "HxX, HxxX"}},
+            "suit": {"A": "AKx(x) or A without K", "K": "AK doubleton or KQ+", "Q": "QJ(+)", "J": "J10(+), KJ10(+)", "10": "109(+), K109(+), Q109(+), 10x", "9": "9x, 9"},
+            "nt": {"A": "AK+ and count", "K": "AK for attitude", "Q": "QJ(+), AQJ(+) vs NT", "J": "J10(+), KJ10(+), AJ10(+) vs NT", "10": "109(+), K109(+), Q109(+), A109(+) vs NT, 10x", "9": "9x, 9"}},
+        "spotLeads": {"hiX": {"suit": "xXx(x), 10xxx (2nd)", "nt": "xXx(x)"}, "loX": {"suit": "HxX (3rd), HxxX (4th)", "nt": "HxX (3rd), HxxX (4th)"}},
         "signals": {"suit": {"partnersLead": ["attitude", "count"], "declarersLead": ["count", "preference"], "discards": ["attitude", "preference"]},
                     "nt": {"partnersLead": ["attitude", "preference", "count"], "declarersLead": ["count", "preference"], "discards": ["attitude", "preference"]},
                     "lowEncourages": True},
@@ -977,20 +977,23 @@ def carding(profile):
             {"order": 1, "contract": "any", "holding": "singleton", "card": "the card", "confidence": "default-assumed"},
             {"order": 2, "contract": "any", "holding": "doubleton", "card": "top (10x -> 10, 9x -> 9)", "confidence": "source"},
             {"order": 3, "contract": "suit", "holding": "AK (doubleton)", "card": "K", "confidence": "source-interpreted", "gap": "G-LEAD-1"},
-            {"order": 4, "contract": "suit", "holding": "AKx(x) (3+ cards)", "card": "A", "confidence": "source-interpreted", "gap": "G-LEAD-1"},
+            {"order": 4, "contract": "suit", "holding": "AK (3+ cards)", "card": "A", "confidence": "source-interpreted", "gap": "G-LEAD-1"},
             {"order": 5, "contract": "nt", "holding": "AK + 5 or more cards (strong suit)", "card": "A, asks count/unblock", "confidence": "source-interpreted"},
-            {"order": 6, "contract": "nt", "holding": "AK, AKx, AKxx", "card": "K, asks attitude", "confidence": "source-interpreted"},
+            {"order": 6, "contract": "nt", "holding": "AK (3+ cards)", "card": "K, asks attitude", "confidence": "source-interpreted"},
             {"order": 7, "contract": "suit", "holding": "A without K", "card": "A", "confidence": "source-interpreted"},
             {"order": 8, "contract": "any", "holding": "KQ(+)", "card": "K", "confidence": "default-assumed", "gap": "G-LEAD-2"},
-            {"order": 8, "contract": "suit", "holding": "AQJ10(+)", "card": "Q", "confidence": "source"},
-            {"order": 9, "contract": "any", "holding": "QJ(x)", "card": "Q", "confidence": "source"},
-            {"order": 10, "contract": "any", "holding": "J10(9)(x)", "card": "J", "confidence": "source"},
-            {"order": 11, "contract": "any", "holding": "honour + 10 interior (KJ10x, AJ10x, K109x, Q109x, A109x)", "card": "10", "confidence": "source-interpreted", "gap": "G-LEAD-3"},
-            {"order": 12, "contract": "any", "holding": "109x(x), no higher honour", "card": "9", "confidence": "source"},
-            {"order": 13, "contract": "any", "holding": "Hxx (one honour, 3 cards)", "card": "lowest", "confidence": "source"},
-            {"order": 14, "contract": "any", "holding": "honour + 3 or more others (Hxxx, Hxxxx)", "card": "4th best", "confidence": "source"},
-            {"order": 15, "contract": "any", "holding": "no honour above 10 (xxx, xxxx, 10xxx)", "card": "2nd highest", "confidence": "source"}],
-        "notes": "Rows are a reading of the CC lead table (H = A/K/Q/J). Book-derived card choice lives in lead-card-choice.json (separate job). For the user's own leads, this partnership table wins where they conflict."}
+            {"order": 9, "contract": "nt", "holding": "AQJ(+)", "card": "Q", "confidence": "source"},
+            {"order": 10, "contract": "any", "holding": "QJ(+)", "card": "Q", "confidence": "source"},
+            {"order": 11, "contract": "any", "holding": "KJ10(+)", "card": "J", "confidence": "source"},
+            {"order": 12, "contract": "nt", "holding": "AJ10(+)", "card": "J", "confidence": "source"},
+            {"order": 13, "contract": "any", "holding": "J10(+)", "card": "J", "confidence": "source"},
+            {"order": 14, "contract": "any", "holding": "K109(+), Q109(+)", "card": "10", "confidence": "source"},
+            {"order": 15, "contract": "nt", "holding": "A109(+), AQ109(+)", "card": "10", "confidence": "source"},
+            {"order": 16, "contract": "any", "holding": "109(+)", "card": "10", "confidence": "source"},
+            {"order": 17, "contract": "any", "holding": "honour, 3 cards", "card": "3rd best", "confidence": "source"},
+            {"order": 18, "contract": "any", "holding": "honour, 4+ cards", "card": "4th best", "confidence": "source"},
+            {"order": 19, "contract": "any", "holding": "no honour above 10 (xxx, xxxx, 10xxx)", "card": "2nd highest", "confidence": "source"}],
+        "notes": "Starting-player carding: 3rd from 3 and 4th from 4+ under any honour (A/K/Q/J), top of sequence and interior sequence (no Journalist 10/9). Book-derived fallback lives in lead-card-choice.json."}
 
 
 def conventions(profile):

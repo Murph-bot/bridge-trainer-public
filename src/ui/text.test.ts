@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkAuction, checkProblem, legalCalls } from "./auction.ts";
-import { formatHand } from "./format.ts";
+import { formatHand, gradeNumber, gradeText } from "./format.ts";
 import { parseAuctionText, parseHandText } from "./text.ts";
 
 const SAMPLE = ["KS", "9S", "QH", "8H", "6H", "4H", "2H", "AD", "JD", "7D", "3D", "8C", "5C"].sort();
@@ -79,5 +79,22 @@ describe("auction legality", () => {
       { key: "val.hand.duplicate", params: { card: "♠9" } },
       { key: "val.hand.count", params: { n: 12 } },
     ]);
+  });
+});
+
+describe("grade formatting", () => {
+  it("formats 0..100 ratings as grades out of 10 without trailing .0", () => {
+    expect(gradeText(0)).toBe("0/10");
+    expect(gradeText(4)).toBe("0.4/10");
+    expect(gradeText(43)).toBe("4.3/10");
+    expect(gradeText(50)).toBe("5/10");
+    expect(gradeText(79)).toBe("7.9/10");
+    expect(gradeText(80)).toBe("8/10");
+    expect(gradeText(96)).toBe("9.6/10");
+    expect(gradeText(100)).toBe("10/10");
+    expect(gradeNumber(60.6)).toBe("6.1");
+    expect(gradeText(60.6)).toBe("6.1/10");
+    expect(gradeText(-5)).toBe("0/10");
+    expect(gradeText(120)).toBe("10/10");
   });
 });

@@ -1,4 +1,4 @@
-import { seatAfter, sameSide } from "../engine/contract.ts";
+import { rotateDeal, seatAfter, sameSide, transposeToWest } from "../engine/contract.ts";
 import { analyse as handInfo, satisfies } from "../engine/hand.ts";
 import { makeRng } from "../engine/dealer.ts";
 import type { Rng } from "../engine/dealer.ts";
@@ -14,7 +14,7 @@ export interface RandomProblem {
   dealer: Seat;
   vul: Vul;
   auction: Call[];
-  /** The leader's seat and hand (the user's side is the defence). */
+  /** The leader's seat and hand (transposed so West leads; the user's side is the defence). */
   leader: Seat;
   hand: Card[];
   /** Rule id chosen for each call; null where no rule fitted and the call was made naturally. */
@@ -82,8 +82,8 @@ export function runAuction(deal: Deal, dealer: Seat, vul: Vul, systems: Record<S
 
 /**
  * Seeded random problem: deal, dealer and vulnerability from the seed, each seat bids by its system (the user's side by
- * `own`, the other by `opps`). Deals whose auction is passed out or is declared by the user's side are discarded, so
- * the user always defends. Same seed, same problem.
+ * `own`, the other by `opps`). Deals whose auction is passed out or is declared by the user's side are discarded, and
+ * the table is transposed so West always leads (South declares). Same seed, same problem.
  */
 export function generateProblem(seed: number, own: SystemFile, opps: SystemFile): RandomProblem | null {
   const rng = makeRng(seed);
@@ -96,7 +96,9 @@ export function generateProblem(seed: number, own: SystemFile, opps: SystemFile)
     const { auction, rules } = runAuction(deal, dealer, vul, systems);
     const { contract, leader } = checkAuction(auction, dealer);
     if (!contract || !leader || sameSide(contract.declarer, mine)) continue;
-    return { seed, deal, dealer, vul, auction, leader, hand: deal[leader], rules };
+    const t = transposeToWest(dealer, vul, leader);
+    const tDeal = rotateDeal(deal, t.shift);
+    return { seed, deal: tDeal, dealer: t.dealer, vul: t.vul, auction, leader: t.leader, hand: tDeal.W, rules };
   }
   return null;
 }

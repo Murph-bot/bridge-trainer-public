@@ -2,11 +2,13 @@ import type { Card, Rank } from "../engine/types.ts";
 import type { Analysis } from "../lead/analyse.ts";
 import { FEW_DEALS } from "../lead/explain.ts";
 import type { MsgRef } from "../lead/explain.ts";
+import { derivePrinciple } from "../lead/principle.ts";
+import type { PrincipleResult } from "../lead/principle.ts";
 import type { PoolResult } from "../dd/pool.ts";
 import type { Scoring } from "../rules/types.ts";
 import { ruleText, t, tMsg } from "../i18n/i18n.ts";
 import { h, suited } from "./dom.ts";
-import { cardText, handText, rankText, seatName } from "./format.ts";
+import { cardText, gradeNumber, handText, rankText, seatName } from "./format.ts";
 import { pickSampleDeals } from "./samples.ts";
 import type { SampleDeal } from "./samples.ts";
 
@@ -28,6 +30,8 @@ export interface ResultsInput {
   scoring: Scoring;
   defeatOnly: boolean;
   onNext: () => void;
+  onShare?: () => void;
+  shareCopied?: boolean;
 }
 
 const pct = (x: number, digits = 1): string => (x * 100).toFixed(digits);
@@ -37,7 +41,14 @@ const trick = (x: number): string => x.toFixed(2);
 export function renderMsg(m: MsgRef): string {
   const params: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(m.params ?? {})) {
-    params[k] = (k === "card" || k === "best" || k === "agreed") && typeof v === "string" ? cardText(v as Card) : k === "unit" ? t(`unit.${v}`) : v;
+    params[k] =
+      (k === "card" || k === "best" || k === "agreed" || k === "user") && typeof v === "string"
+        ? cardText(v as Card)
+        : k === "unit"
+          ? t(`unit.${v}`)
+          : k === "source" && typeof v === "string"
+            ? t(`cardSource.${v}`)
+            : v;
   }
   return tMsg({ key: m.key, params });
 }
@@ -91,9 +102,21 @@ function leadTable(a: Analysis, userCard: Card, scoring: Scoring, defeatOnly: bo
   return h("div", { class: "table-wrap" }, h("table", { class: "grid", testid: "lead-table" }, h("thead", {}, head), h("tbody", {}, rows)));
 }
 
-function textbook(a: Analysis): HTMLElement {
+function principleText(p: PrincipleResult): string | DocumentFragment {
+  return p.kind === "rule" ? ruleText(p.rule.ruleId, p.rule.text) : suited(renderMsg(p.msg));
+}
+
+function textbook(a: Analysis, userCard: Card): HTMLElement {
   const rules = a.explanation.rules;
-  if (rules.length === 0) return h("p", { class: "muted", testid: "rules-list" }, t("res.noRules"));
+  if (rules.length === 0) {
+    const p = derivePrinciple(a, userCard, isBestLead(a, userCard));
+    return h(
+      "div",
+      { testid: "rules-list" },
+      h("p", { class: "muted" }, t("res.principleFallbackNote")),
+      h("p", { class: "rule tip" }, h("span", { class: "rule-text" }, principleText(p))),
+    );
+  }
   return h(
     "ul",
     { class: "rules", testid: "rules-list" },
@@ -230,6 +253,9 @@ export function renderResults(inp: ResultsInput): HTMLElement {
       : scoring === "IMP"
         ? t("res.behind.imp", { loss: mine.loss.toFixed(2), best: cardText(r.bestCard) })
         : t("res.behind.mp", { loss: pct(mine.loss), best: cardText(r.bestCard) });
+  const shareBtn = inp.onShare
+    ? h("button", { type: "button", class: "share-btn", testid: "share-btn", onclick: () => inp.onShare!() }, inp.shareCopied ? t("share.copied") : t("share.btn"))
+    : null;
   body.append(
     h(
       "div",
@@ -241,17 +267,20 @@ export function renderResults(inp: ResultsInput): HTMLElement {
         h("div", { class: "verdict-loss" }, suited(lossText)),
         h("div", { class: "bar" }, h("div", { class: "bar-fill", style: `width:${r.ratingPct}%` })),
       ),
-      h("div", { class: "verdict-score" }, h("div", { class: "stat-label" }, suited(t("res.rating", { card: cardText(userCard) }))), h("div", { class: "rating-value", testid: "rating" }, `${r.ratingPct}%`)),
+      h("div", { class: "verdict-score" }, h("div", { class: "stat-label" }, suited(t("res.rating", { card: cardText(userCard) }))), h("div", { class: "rating-value", testid: "rating" }, gradeNumber(r.ratingPct), h("span", { class: "rating-scale" }, "/10"))),
     ),
-    h("div", { class: "row next-row" }, next(), h("span", { class: "muted" }, t("quiz.shortcut"))),
+    h("div", { class: "row next-row" }, next(), shareBtn, h("span", { class: "muted" }, t("quiz.shortcut"))),
   );
 
   const warn = ddOnlyWarning(a);
   if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
 
+  const principle = derivePrinciple(a, userCard, isBestLead(a, userCard));
   body.append(
     h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
+    h("div", { class: "principle-box", testid: "principle-box" }, h("span", { class: "principle-label" }, t("res.principle")), h("span", { class: "principle-text" }, principleText(principle))),
   );
+  if (e.cardAdvice) body.append(h("p", { class: "notice warn card-advice", testid: "card-advice-banner" }, suited(renderMsg(e.cardAdvice))));
   for (const x of e.biases) body.append(h("p", { class: "muted" }, renderMsg(x)));
   body.append(
     fold(t("res.trust.title"), "fold-trust", trustView(a, userCard)),
@@ -262,7 +291,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
       h("p", { testid: "card-note" }, suited(e.cardAdvice ? renderMsg(e.cardAdvice) : t("res.cardOk"))),
       e.signal ? h("p", { testid: "signal-note" }, renderMsg(e.signal)) : null,
       h("h3", {}, t("res.textbook")),
-      textbook(a),
+      textbook(a, userCard),
     ),
   );
   if (!defeatOnly) {

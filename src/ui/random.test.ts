@@ -5,7 +5,7 @@ import { analyse, satisfies } from "../engine/hand.ts";
 import { OPPS, SS } from "../engine/test-data.ts";
 import { SEATS } from "../engine/types.ts";
 import type { Call } from "../engine/types.ts";
-import { chooseCall, generateProblem } from "./random.ts";
+import { chooseCall, generateProblem, runAuction } from "./random.ts";
 import { profilesFor } from "./systems.ts";
 
 describe("random problem generator", () => {
@@ -16,19 +16,33 @@ describe("random problem generator", () => {
     expect(generateProblem(43, SS, OPPS)!.auction).not.toEqual(a.auction);
   });
 
-  it("produces legal, finished, declared auctions that the user defends, with a 13-card leader hand", () => {
+  it("produces legal, finished, declared auctions that West defends, with a 13-card leader hand", () => {
+    const dealers = new Set<string>();
     for (let seed = 1; seed <= 60; seed++) {
       const p = generateProblem(seed, SS, OPPS)!;
       expect(p, `seed ${seed}`).not.toBeNull();
       const c = checkAuction(p.auction, p.dealer);
       expect(c.errors, `seed ${seed}: ${p.auction.join(" ")}`).toEqual([]);
-      expect(c.leader).toBe(p.leader);
+      expect(p.leader).toBe("W");
+      expect(c.leader).toBe("W");
+      expect(c.contract!.declarer).toBe("S");
       expect(sameSide(c.contract!.declarer, p.leader)).toBe(false);
       expect(new Set(p.hand).size).toBe(13);
-      expect(p.hand).toEqual(p.deal[p.leader]);
+      expect(p.hand).toEqual(p.deal.W);
       expect(SEATS.flatMap((s) => p.deal[s])).toHaveLength(52);
       expect(new Set(SEATS.flatMap((s) => p.deal[s])).size).toBe(52);
       expect(p.rules).toHaveLength(p.auction.length);
+      dealers.add(p.dealer);
+    }
+    expect(dealers.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("reproduces the exact auction and rules after transposing the table to West", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const p = generateProblem(seed, SS, OPPS)!;
+      const replayed = runAuction(p.deal, p.dealer, p.vul, profilesFor("W", SS, OPPS));
+      expect(replayed.auction, `seed ${seed}`).toEqual(p.auction);
+      expect(replayed.rules, `seed ${seed}`).toEqual(p.rules);
     }
   });
 

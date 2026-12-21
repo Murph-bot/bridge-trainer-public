@@ -1,4 +1,4 @@
-import type { Call, Contract, Level, Seat, Strain } from "./types.ts";
+import type { Call, Contract, Deal, Level, Seat, Strain, Vul } from "./types.ts";
 import { SEATS } from "./types.ts";
 
 const STRAIN_ORDER = "CDHSN";
@@ -43,3 +43,26 @@ export function finalContract(auction: readonly Call[], dealer: Seat): Contract 
 }
 
 export const openingLeader = (contract: Contract): Seat => seatAfter(contract.declarer, 1);
+
+/** Clockwise quarter-turns (0..3) needed to move `from` to `to`. */
+export const seatShift = (from: Seat, to: Seat): number => (SEATS.indexOf(to) - SEATS.indexOf(from) + 4) % 4;
+
+/** Rotates vulnerability by `shift` clockwise quarter-turns (odd turns swap NS and EW). */
+export function rotateVul(vul: Vul, shift: number): Vul {
+  if (((shift % 2) + 2) % 2 === 0) return vul;
+  if (vul === "NS") return "EW";
+  if (vul === "EW") return "NS";
+  return vul;
+}
+
+/** Rotates a deal clockwise by `shift` quarter-turns so seat `s` moves to `seatAfter(s, shift)`. */
+export function rotateDeal(deal: Deal, shift: number): Deal {
+  const k = ((shift % 4) + 4) % 4;
+  return Object.fromEntries(SEATS.map((s) => [seatAfter(s, k), deal[s]])) as Deal;
+}
+
+/** Rotates dealer and vulnerability so `leader` becomes West (declarer becomes South). */
+export function transposeToWest(dealer: Seat, vul: Vul, leader: Seat): { dealer: Seat; vul: Vul; leader: "W"; shift: number } {
+  const shift = seatShift(leader, "W");
+  return { dealer: seatAfter(dealer, shift), vul: rotateVul(vul, shift), leader: "W", shift };
+}

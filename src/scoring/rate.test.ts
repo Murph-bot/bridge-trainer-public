@@ -91,12 +91,12 @@ describe("acceptance: T9 scoring on a hand-built 3-deal fixture", () => {
     expect(r.cardPenalty).toMatchObject({ applied: true, agreedCard: "5D" });
     expect(r.ratingPct).toBe(94);
   });
-  it("a card of the same touching group has the same DD result; J from QJT95 differs only from the lead-card-choice book (Q), so it is never penalised", () => {
+  it("a card of the same touching group has the same DD result; J from QJT95 differs from the partnership QJ(+) agreement (Q), so it is penalised", () => {
     const r = rateLead(input("JS", "IMP"));
     expect(r.sDD).toBe(1);
     expect(r.pDefUser).toBeCloseTo(0.985, 10);
-    expect(r.cardPenalty).toEqual({ applied: false, agreed: null, agreedCard: null });
-    expect(r.ratingPct).toBe(100);
+    expect(r.cardPenalty).toMatchObject({ applied: true, agreedCard: "QS" });
+    expect(r.ratingPct).toBe(94);
   });
   it("MPs: match-point fraction 5/6 for Q♠ against 4/9 for ♠5, loss 0.3889 > L_MP, sDD 0", () => {
     const best = rateLead(input("QS", "MP"));
@@ -143,6 +143,50 @@ describe("card choice when the user leads (rulings 01 section 4)", () => {
     expect(hit).toMatchObject({ kind: "recommend", cards: ["AD"], suitWide: true });
     expect(rateLead(withRules(compileRules([rule]))).sR).toBe(1);
     expect(rateLead(withRules(compileRules([rule]))).ruleHits).toEqual([{ ruleId: "TEST-002", source: "Test book p.7" }]);
+  });
+  it("KJ104 penalises leading the 10 (agreed card is J) and accepts the J", () => {
+    const h = parseSymbolHand("KJ104 ♠ 742 ♥ 963 ♦ 852 ♣");
+    const flatH = Object.fromEntries(h.map((c) => [c, 4])) as Record<Card, number>;
+    const mk = (userCard: Card): RateInput => ({
+      deals: [{}, {}, {}] as Deal[],
+      dd: [flatH, flatH, flatH],
+      contract,
+      vul: "none",
+      scoring: "IMP",
+      userCard,
+      leaderHand: h,
+      ctx: deriveContext({ hand: h, auction: calls("1N P 3N P P P"), dealer: "N", vul: "none", scoring: "IMP" }, LEAD_CONFIG),
+      weights: { dd: 0.7, rules: 0.3 },
+      config: LEAD_CONFIG,
+      rules: [],
+      cards: tables,
+    });
+    expect(rateLead(mk("TS")).cardPenalty).toMatchObject({ applied: true, agreedCard: "JS" });
+    expect(rateLead(mk("JS")).cardPenalty).toMatchObject({ applied: false, agreedCard: null });
+  });
+  it("K8532 penalises leading the 2 (agreed card is 4th-best 3)", () => {
+    const h = parseSymbolHand("K8532 ♠ 74 ♥ 963 ♦ 852 ♣");
+    const flatH = Object.fromEntries(h.map((c) => [c, 4])) as Record<Card, number>;
+    const r = rateLead({
+      deals: [{}, {}, {}] as Deal[],
+      dd: [flatH, flatH, flatH],
+      contract,
+      vul: "none",
+      scoring: "IMP",
+      userCard: "2S",
+      leaderHand: h,
+      ctx: deriveContext({ hand: h, auction: calls("1N P 3N P P P"), dealer: "N", vul: "none", scoring: "IMP" }, LEAD_CONFIG),
+      weights: { dd: 0.7, rules: 0.3 },
+      config: LEAD_CONFIG,
+      rules: [],
+      cards: tables,
+    });
+    expect(r.cardPenalty).toMatchObject({ applied: true, agreedCard: "3S" });
+  });
+  it("when an equivalence group under an honour is best and user leads another suit, bestCard is the agreed 3rd/4th card", () => {
+    const winH = Object.fromEntries(hand.map((c) => [c, c === "7H" || c === "4H" ? 6 : 3])) as Record<Card, number>;
+    const r = rateLead({ ...input("6C", "IMP"), dd: [winH, winH, winH] });
+    expect(r.bestCard).toBe("4H");
   });
 });
 

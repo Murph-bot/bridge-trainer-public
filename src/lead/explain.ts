@@ -99,7 +99,7 @@ export function buildExplanation(
   return {
     verdict: { key: verdictKey, params: { card: userCard, best: bestForVerdict, rules: rulesParam } },
     defeat: { key: "explain.defeat", params: { card: userCard, pDefPct: pct(rate.pDefUser), eDef: trunc(rate.eDefUser), n: rate.n } },
-    best: { key: "explain.best", params: { card: rate.bestCard, pDefPct: pct(rate.pDefBest), eDef: trunc(rate.eDefBest), loss: trunc(rate.lossUser), unit } },
+    best: { key: "explain.best", params: { card: rate.bestCard, user: userCard, pDefPct: pct(rate.pDefBest), eDef: trunc(rate.eDefBest), loss: trunc(rate.lossUser), unit } },
     rules,
     cardAdvice: agreed.applied && agreed.agreedCard ? { key: "explain.card.wrongCard", params: { card: userCard, agreed: agreed.agreedCard, source: agreed.agreed?.source ?? "partnership" } } : null,
     signal: leadSignal(ctx, userCard),
