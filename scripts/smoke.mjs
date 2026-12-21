@@ -39,7 +39,8 @@ try {
   const sampleN = async () => Number((await tid("sample-n").first().textContent())?.trim());
   const forbidden = /τιμή|τιμές|Αντιμπίντ/i;
 
-  await page.goto(url);
+  const res = await page.goto(url);
+  ok((res?.headers()["content-security-policy"] ?? "").includes("frame-ancestors 'none'"), "security headers served (CSP)");
   await tid("contract-line").waitFor();
   ok(/#s=\d+$/.test(page.url()), `opens straight into a random problem: ${page.url()}`);
   ok((await page.locator("html").getAttribute("lang")) === "el", "Greek by default");
@@ -63,6 +64,7 @@ try {
   ok(n >= 200, `deals analysed: ${n}`);
   ok(!forbidden.test(await page.locator("body").innerText()), "no forbidden words (results)");
   ok((await tid("verdict-band").count()) === 1, "verdict banner shown");
+  ok((await tid("trust").count()) === 1, "how-this-verdict-was-reached box shown");
   ok((await tid("next-btn").count()) === 1, "next problem button under the result");
   ok((await tid("progress-summary").count()) === 1, "progress panel records the problem");
   await page.screenshot({ path: `${OUT}/smoke-el.png`, fullPage: true });
