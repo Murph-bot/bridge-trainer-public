@@ -185,8 +185,8 @@
 
   "progress.title": { "en": "Your progress", "el": "Η πρόοδός σας" },
   "progress.empty": { "en": "Solve a problem to start tracking your progress. It is kept in this browser only.", "el": "Λύστε ένα πρόβλημα για να ξεκινήσει η καταγραφή της προόδου σας. Κρατιέται μόνο σε αυτή τη συσκευή." },
-  "progress.summary": { "en": "Problems: {played} · average {avg}% · best lead: {best}", "el": "Προβλήματα: {played} · μέσος όρος {avg}% · καλύτερη αντάμ: {best}" },
-  "progress.recent": { "en": "Last {n}: average {avg}%", "el": "Τελευταία {n}: μέσος όρος {avg}%" },
+  "progress.summary": { "en": "Problems: {played} · average {avg} · best lead: {best}", "el": "Προβλήματα: {played} · μέσος όρος {avg} · καλύτερη αντάμ: {best}" },
+  "progress.recent": { "en": "Last {n}: average {avg}", "el": "Τελευταία {n}: μέσος όρος {avg}" },
   "progress.family.NT": { "en": "Notrump", "el": "Χωρίς Ατού" },
   "progress.family.suit": { "en": "Suit contracts", "el": "Συμβόλαια με ατού" },
   "progress.family.slam": { "en": "Slams", "el": "Σλεμ" },
@@ -238,9 +238,9 @@
   "theme.overcall": { "en": "Partner overcalls", "el": "Παρεμβολές συμπαίκτη" },
 
   "daily.btn": { "en": "Daily", "el": "Ημερήσιο" },
-  "daily.btnDone": { "en": "Daily ✓ {avg}%", "el": "Ημερήσιο ✓ {avg}%" },
+  "daily.btnDone": { "en": "Daily ✓ {avg}", "el": "Ημερήσιο ✓ {avg}" },
   "daily.badge": { "en": "Daily · {date}", "el": "Ημερήσιο · {date}" },
-  "daily.progressDone": { "en": "Today's daily: {avg}%", "el": "Σημερινό ημερήσιο: {avg}%" },
+  "daily.progressDone": { "en": "Today's daily: {avg}", "el": "Σημερινό ημερήσιο: {avg}" },
   "daily.progressPlay": { "en": "Play today's daily", "el": "Παίξτε το ημερήσιο" },
 
   "progress.overcall": { "en": "Partner overcalls", "el": "Παρεμβολές συμπαίκτη" },
@@ -250,6 +250,6 @@
   "share.btn": { "en": "Share", "el": "Κοινοποίηση" },
   "share.copied": { "en": "Copied!", "el": "Αντιγράφηκε!" },
   "share.banner": { "en": "Shared by OAMH · Try this opening-lead problem", "el": "Κοινοποιήθηκε από τον ΟΑΜΗ · Δοκιμάστε αυτή την αντάμ" },
-  "share.textDaily": { "en": "Bridge Matey daily ({date}): {rating}% leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey ημερήσιο ({date}): {rating}% με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
-  "share.textRegular": { "en": "Bridge Matey: {rating}% leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey: {rating}% με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" }
+  "share.textDaily": { "en": "Bridge Matey daily ({date}): {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey ημερήσιο ({date}): {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
+  "share.textRegular": { "en": "Bridge Matey: {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey: {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" }
 }

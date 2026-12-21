@@ -15,7 +15,7 @@ import { ALL_BIDS, checkAuction, checkProblem, legalCalls } from "./auction.ts";
 import type { ProblemCheck } from "./auction.ts";
 import { dailySeed, formatDailyLabel, formatProblemHash, localDateKey, parseProblemHash } from "./daily.ts";
 import { h, suited } from "./dom.ts";
-import { callText, contractText, formatAuction, formatHand, rankText, SUIT_SYMBOL, seatName, sideName, sortCards } from "./format.ts";
+import { callText, contractText, formatAuction, formatHand, gradeText, rankText, SUIT_SYMBOL, seatName, sideName, sortCards } from "./format.ts";
 import { generateProblem } from "./random.ts";
 import type { RandomProblem } from "./random.ts";
 import { isBestLead, renderAbout, renderMsg, renderResults } from "./results.ts";
@@ -689,8 +689,8 @@ export function mountApp(root: HTMLElement): void {
     const cardLabel = `${SUIT_SYMBOL[state.userCard[1] as Suit]}${rankText(state.userCard[0] as never)}`;
     const contractLabel = contractText(c);
     const text = state.isDaily
-      ? t("share.textDaily", { date: formatDailyLabel(state.dailyDate, getLang()), rating: a.rate.ratingPct, card: cardLabel, contract: contractLabel, url })
-      : t("share.textRegular", { rating: a.rate.ratingPct, card: cardLabel, contract: contractLabel, url });
+      ? t("share.textDaily", { date: formatDailyLabel(state.dailyDate, getLang()), rating: gradeText(a.rate.ratingPct), card: cardLabel, contract: contractLabel, url })
+      : t("share.textRegular", { rating: gradeText(a.rate.ratingPct), card: cardLabel, contract: contractLabel, url });
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ title: t("app.title"), text, url });
@@ -787,7 +787,7 @@ export function mountApp(root: HTMLElement): void {
     if (!dailyBtn) return;
     const today = localDateKey();
     const done = stats.daily?.date === today;
-    dailyBtn.textContent = done ? t("daily.btnDone", { avg: stats.daily!.rating }) : t("daily.btn");
+    dailyBtn.textContent = done ? t("daily.btnDone", { avg: gradeText(stats.daily!.rating) }) : t("daily.btn");
     dailyBtn.classList.toggle("on", state.isDaily);
     dailyBtn.setAttribute("aria-pressed", String(state.isDaily));
   }
@@ -813,30 +813,30 @@ export function mountApp(root: HTMLElement): void {
 
   /** Item 3: what the learner has played so far in this browser. */
   function refreshProgress(): void {
-    const avg = stats.played ? Math.round(stats.sum / stats.played) : 0;
+    const avg = stats.played ? gradeText(stats.sum / stats.played) : gradeText(0);
     const today = localDateKey();
     const dailyDone = stats.daily?.date === today;
     slot.chip.textContent = stats.played ? t("progress.summary", { played: stats.played, avg, best: stats.best }) : "";
     const dailyLine = dailyDone
-      ? h("p", { class: "muted", testid: "progress-daily" }, t("daily.progressDone", { avg: stats.daily!.rating }))
+      ? h("p", { class: "muted", testid: "progress-daily" }, t("daily.progressDone", { avg: gradeText(stats.daily!.rating) }))
       : h("p", { testid: "progress-daily" }, h("button", { type: "button", class: "link", testid: "progress-daily-btn", onclick: () => loadDaily() }, t("daily.progressPlay")));
     const streakLine = stats.streak > 0 ? h("p", { class: "streak-line", testid: "progress-streak" }, t("progress.streak", { days: stats.streak, best: stats.bestStreak })) : null;
     if (stats.played === 0) {
       slot.progress.replaceChildren(dailyLine, h("p", { class: "muted" }, t("progress.empty")));
       return;
     }
-    const recentAvg = Math.round(stats.recent.reduce((n, x) => n + x, 0) / Math.max(1, stats.recent.length));
+    const recentAvg = gradeText(stats.recent.reduce((n, x) => n + x, 0) / Math.max(1, stats.recent.length));
     const weak = weakest(stats);
     const barRows = [
       ...FAMILIES.filter((f) => stats.byFamily[f].n > 0).map((f) => {
         const a = average(stats.byFamily[f])!;
-        return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, `${a}%`));
+        return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, gradeText(a)));
       }),
       ...(stats.overcall.n > 0
         ? [
             (() => {
               const a = average(stats.overcall)!;
-              return h("li", {}, h("span", { class: "fam-label" }, `${t("progress.overcall")} (${stats.overcall.n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, `${a}%`));
+              return h("li", {}, h("span", { class: "fam-label" }, `${t("progress.overcall")} (${stats.overcall.n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, gradeText(a)));
             })(),
           ]
         : []),

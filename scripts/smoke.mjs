@@ -70,14 +70,15 @@ try {
   await tid("rating").waitFor({ timeout: 120000 });
   await settled();
   const rating = (await tid("rating").first().textContent())?.trim() ?? "";
-  ok(/^\d+%$/.test(rating), `rating visible: ${rating}`);
+  ok(/^(?:10|[0-9](?:\.[1-9])?)\/10$/.test(rating), `rating visible as /10 grade: ${rating}`);
+  ok(/\d+%/.test((await tid("verdict").textContent()) ?? ""), "verdict keeps defeat percentage");
   const n = await sampleN();
   ok(n >= 200, `deals analysed: ${n}`);
   ok(!forbidden.test(await page.locator("body").innerText()), "no forbidden words (results)");
   ok((await tid("verdict-band").count()) === 1, "verdict banner shown");
   ok((await tid("trust").count()) === 1, "how-this-verdict-was-reached box shown");
   ok((await tid("next-btn").count()) === 1, "next problem button under the result");
-  ok((await tid("progress-summary").count()) === 1, "progress panel records the problem");
+  ok((await tid("progress-summary").count()) === 1 && ((await tid("progress-summary").textContent()) ?? "").includes("/10"), "progress panel records the problem as /10 grade");
   await page.screenshot({ path: `${OUT}/smoke-el.png`, fullPage: true });
 
   await tid("lang-en").click();

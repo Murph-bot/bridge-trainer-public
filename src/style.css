@@ -131,7 +131,8 @@ table.grid tr.best td, table.grid tr.best th { font-weight: 700; }
 .rating.good { border-color: var(--good); }
 .rating.mid { border-color: var(--mid); }
 .rating.bad { border-color: var(--bad); }
-.rating-value { font-size: 2.6rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rating-value { font-size: 2.6rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rating-scale { font-size: 0.55em; font-weight: 600; color: var(--muted); }
 .bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 6px; }
 .bar-fill { height: 100%; background: var(--accent); }
 .rating.good .bar-fill { background: var(--good); }
@@ -180,10 +181,10 @@ button.next { font-weight: 700; padding: 8px 16px; }
 .deal-cards { overflow-wrap: anywhere; }
 
 .families { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
-.families li { display: grid; grid-template-columns: 11em 1fr 3em; gap: 8px; align-items: center; font-size: 0.9em; }
+.families li { display: grid; grid-template-columns: 11em 1fr 4em; gap: 8px; align-items: center; font-size: 0.9em; }
 .families .bar { margin: 0; display: block; }
 .families .bar-fill { display: block; }
-.fam-value { text-align: right; font-variant-numeric: tabular-nums; }
+.fam-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .top3 { margin: 4px 0; padding-left: 1.4em; }
 .verdict p { margin: 4px 0; }
 .rules { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -207,7 +208,7 @@ button.next { font-weight: 700; padding: 8px 16px; }
   .card { min-width: 2.3em; }
   .headline { font-size: 1.1rem; }
   .verdict-score { text-align: left; }
-  .families li { grid-template-columns: 8em 1fr 3em; }
+  .families li { grid-template-columns: 8em 1fr 4em; }
 }
 
 /* ---- Design layer: card-table look, phone first ---------------------------------------------------------------- */

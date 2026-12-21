@@ -8,7 +8,7 @@ import type { PoolResult } from "../dd/pool.ts";
 import type { Scoring } from "../rules/types.ts";
 import { ruleText, t, tMsg } from "../i18n/i18n.ts";
 import { h, suited } from "./dom.ts";
-import { cardText, handText, rankText, seatName } from "./format.ts";
+import { cardText, gradeNumber, handText, rankText, seatName } from "./format.ts";
 import { pickSampleDeals } from "./samples.ts";
 import type { SampleDeal } from "./samples.ts";
 
@@ -267,7 +267,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
         h("div", { class: "verdict-loss" }, suited(lossText)),
         h("div", { class: "bar" }, h("div", { class: "bar-fill", style: `width:${r.ratingPct}%` })),
       ),
-      h("div", { class: "verdict-score" }, h("div", { class: "stat-label" }, suited(t("res.rating", { card: cardText(userCard) }))), h("div", { class: "rating-value", testid: "rating" }, `${r.ratingPct}%`)),
+      h("div", { class: "verdict-score" }, h("div", { class: "stat-label" }, suited(t("res.rating", { card: cardText(userCard) }))), h("div", { class: "rating-value", testid: "rating" }, gradeNumber(r.ratingPct), h("span", { class: "rating-scale" }, "/10"))),
     ),
     h("div", { class: "row next-row" }, next(), shareBtn, h("span", { class: "muted" }, t("quiz.shortcut"))),
   );
