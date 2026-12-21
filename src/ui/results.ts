@@ -41,7 +41,14 @@ const trick = (x: number): string => x.toFixed(2);
 export function renderMsg(m: MsgRef): string {
   const params: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(m.params ?? {})) {
-    params[k] = (k === "card" || k === "best" || k === "agreed" || k === "user") && typeof v === "string" ? cardText(v as Card) : k === "unit" ? t(`unit.${v}`) : v;
+    params[k] =
+      (k === "card" || k === "best" || k === "agreed" || k === "user") && typeof v === "string"
+        ? cardText(v as Card)
+        : k === "unit"
+          ? t(`unit.${v}`)
+          : k === "source" && typeof v === "string"
+            ? t(`cardSource.${v}`)
+            : v;
   }
   return tMsg({ key: m.key, params });
 }
@@ -273,6 +280,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
     h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
     h("div", { class: "principle-box", testid: "principle-box" }, h("span", { class: "principle-label" }, t("res.principle")), h("span", { class: "principle-text" }, principleText(principle))),
   );
+  if (e.cardAdvice) body.append(h("p", { class: "notice warn card-advice", testid: "card-advice-banner" }, suited(renderMsg(e.cardAdvice))));
   for (const x of e.biases) body.append(h("p", { class: "muted" }, renderMsg(x)));
   body.append(
     fold(t("res.trust.title"), "fold-trust", trustView(a, userCard)),
