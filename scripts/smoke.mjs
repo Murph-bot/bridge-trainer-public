@@ -43,6 +43,8 @@ try {
   ok((res?.headers()["content-security-policy"] ?? "").includes("frame-ancestors 'none'"), "security headers served (CSP)");
   await tid("contract-line").waitFor();
   ok(/#s=\d+$/.test(page.url()), `opens straight into a random problem: ${page.url()}`);
+  const startContract = (await tid("contract-line").textContent()) ?? "";
+  ok(startContract.includes("Νότος") && startContract.includes("Δύση"), `daily problem transposes to West on lead: "${startContract.trim()}"`);
   ok((await page.locator("html").getAttribute("lang")) === "el", "Greek by default");
   const h2 = (await page.locator("h2").first().textContent()) ?? "";
   ok(/[Α-Ωα-ωά-ώ]{4,}/.test(h2), `Greek label renders: "${h2.trim()}"`);
@@ -51,9 +53,18 @@ try {
   // Sample hand (our own): West leads against 1NT-3NT by South; South deals so the auction reads 1NT P 3NT P P P.
   // The editor folds away beside the quiz; open it to type our own problem.
   await tid("editor-toggle").click();
-  await tid("dealer-select").selectOption("S");
   await tid("hand-input").fill("S:K9 H:Q8642 D:AJ73 C:85");
   await tid("auction-input").fill("1N P 3N P P P");
+  await tid("dealer-select").selectOption("N");
+  await tid("vul-select").selectOption("NS");
+  const trN = (await tid("contract-line").textContent()) ?? "";
+  ok(trN.includes("Νότος") && trN.includes("Δύση") && (await tid("transposed-note").count()) === 1, `dealer N transposed to West on lead: "${trN.trim()}"`);
+  await tid("dealer-select").selectOption("E");
+  const trENote = (await tid("transposed-note").textContent()) ?? "";
+  ok(trENote.includes("ΑΔ"), `dealer E rotates vul NS -> EW: "${trENote.trim()}"`);
+  await tid("dealer-select").selectOption("S");
+  await tid("vul-select").selectOption("none");
+  ok((await tid("transposed-note").count()) === 0, "dealer S needs no transposition note");
   ok((await tid("contract-line").textContent())?.includes("3"), "problem accepted: contract line shows 3");
   await tid("lead-KS").click();
   await tid("rating").waitFor({ timeout: 120000 });
@@ -75,6 +86,8 @@ try {
   ok(h2en.includes("Problem"), `English label renders: "${h2en.trim()}"`);
   await tid("random-btn").click();
   ok((await tid("random-info").count()) === 1, "random problem generated");
+  const enContract = (await tid("contract-line").textContent()) ?? "";
+  ok(enContract.includes("by South") && enContract.includes("You are West"), `English random problem has West leading: "${enContract.trim()}"`);
   const lead = page.locator('[data-testid^="lead-"]:not([data-testid^="lead-row"]):not([data-testid="lead-hint"]):not([data-testid="lead-table"])').first();
   await lead.click();
   await tid("rating").waitFor({ timeout: 120000 });

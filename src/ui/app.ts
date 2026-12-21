@@ -2,6 +2,7 @@ import { assemble } from "../dd/assemble.ts";
 import { createBrowserPool } from "../dd/browser-pool.ts";
 import { CHUNK_SIZE } from "../dd/job.ts";
 import type { PoolResult } from "../dd/pool.ts";
+import { transposeToWest } from "../engine/contract.ts";
 import { RANKS, SEATS, SUITS } from "../engine/types.ts";
 import type { Call, Card, Seat, Suit, Vul } from "../engine/types.ts";
 import { analyse, analyseSolved, defaultRulebook, needsMoreDeals, planFor, prepare, solveAdaptive } from "../lead/analyse.ts";
@@ -61,6 +62,9 @@ interface State {
 
 interface Derived {
   check: ProblemCheck;
+  dealer: Seat;
+  vul: Vul;
+  transposed: boolean;
   prep: Prepared | null;
   autoAk: boolean;
   slam: boolean;
@@ -91,7 +95,7 @@ interface BgJob {
 const fresh = (): State => ({
   hand: ["AS", "7S", "JH", "8H", "7H", "6H", "3H", "QD", "JD", "5D", "4D", "9C", "3C"],
   auction: ["1N", "P", "3N", "P", "P", "P"],
-  dealer: "N",
+  dealer: "S",
   vul: "none",
   scoring: "IMP",
   userCard: null,
@@ -171,7 +175,7 @@ export function mountApp(root: HTMLElement): void {
   function problem(): LeadProblem | null {
     const c = derived.check;
     if (c.errors.length > 0 || c.handErrors.length > 0 || !c.leader || !state.userCard || !state.hand.includes(state.userCard)) return null;
-    return { hand: state.hand, auction: state.auction, dealer: state.dealer, vul: state.vul, scoring: state.scoring, userCard: state.userCard, profiles: profilesFor(c.leader) };
+    return { hand: state.hand, auction: state.auction, dealer: derived.dealer, vul: derived.vul, scoring: state.scoring, userCard: state.userCard, profiles: profilesFor(c.leader) };
   }
 
   function settings(deals: number, adaptive = false): AnalyseSettings {
@@ -190,11 +194,22 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function recompute(): void {
-    const check = checkProblem(state.hand, state.auction, state.dealer);
+    const raw = checkProblem(state.hand, state.auction, state.dealer);
+    let dealer = state.dealer;
+    let vul = state.vul;
+    let transposed = false;
+    let check = raw;
+    if (raw.errors.length === 0 && raw.contract && raw.leader) {
+      const tr = transposeToWest(state.dealer, state.vul, raw.leader);
+      dealer = tr.dealer;
+      vul = tr.vul;
+      transposed = tr.shift !== 0;
+      if (transposed) check = checkProblem(state.hand, state.auction, dealer);
+    }
     let prep: Prepared | null = null;
     if (check.errors.length === 0 && check.handErrors.length === 0 && check.leader) {
       try {
-        prep = prepare({ hand: state.hand, auction: state.auction, dealer: state.dealer, vul: state.vul, scoring: state.scoring, userCard: state.hand[0]!, profiles: profilesFor(check.leader) }, { deals: DEALS_DEFAULT, seed: state.seed, dealTimeoutMs: 10000, disciplined: false });
+        prep = prepare({ hand: state.hand, auction: state.auction, dealer, vul, scoring: state.scoring, userCard: state.hand[0]!, profiles: profilesFor(check.leader) }, { deals: DEALS_DEFAULT, seed: state.seed, dealTimeoutMs: 10000, disciplined: false });
       } catch {
         prep = null;
       }
@@ -206,12 +221,12 @@ export function mountApp(root: HTMLElement): void {
       defaultDD = w.dd;
       weightsContext = w.context;
     }
-    derived = { check, prep, autoAk: prep?.akProof ?? false, slam: (check.contract?.level ?? 0) >= 6, defaultDD, weightsContext };
+    derived = { check, dealer, vul, transposed, prep, autoAk: prep?.akProof ?? false, slam: (check.contract?.level ?? 0) >= 6, defaultDD, weightsContext };
     if (!state.disciplinedTouched) state.disciplined = derived.autoAk;
   }
 
   function dealKey(): string {
-    return dealKeyFor(state.hand, state.auction, state.dealer, state.vul, state.seed, state.defeatOnly, slam() ? state.disciplined : null);
+    return dealKeyFor(state.hand, state.auction, derived.dealer, derived.vul, state.seed, state.defeatOnly, slam() ? state.disciplined : null);
   }
 
   function currentRandomProblem(): RandomProblem | null {
@@ -221,8 +236,8 @@ export function mountApp(root: HTMLElement): void {
     return {
       seed: state.seed,
       deal: { N: [], E: [], S: [], W: [] },
-      dealer: state.dealer,
-      vul: state.vul,
+      dealer: derived.dealer,
+      vul: derived.vul,
       auction: state.auction,
       leader: c.leader,
       hand: state.hand,
@@ -504,7 +519,7 @@ export function mountApp(root: HTMLElement): void {
     const a = run.analysis;
     const c = derived.check.contract;
     if (run.status !== "done" || state.recorded || !a || !c || !state.firstPick || state.userCard !== state.firstPick) return;
-    const overcall = c && derived.check.leader ? partnerOvercalled({ auction: state.auction, dealer: state.dealer, leader: derived.check.leader }) : false;
+    const overcall = c && derived.check.leader ? partnerOvercalled({ auction: state.auction, dealer: derived.dealer, leader: derived.check.leader }) : false;
     const dateKey = localDateKey();
     stats = record(stats, familyOf(c), a.rate.ratingPct, isBestLead(a, state.firstPick), {
       overcall,
@@ -717,9 +732,18 @@ export function mountApp(root: HTMLElement): void {
     slot.picker.replaceChildren(picker());
 
     const c = derived.check;
+    const vulLabel = t(VULS.find(([v]) => v === derived.vul)![1]);
     slot.contract.replaceChildren(
       c.contract && c.leader
-        ? h("p", { class: "contract" }, suited(t("input.contractLine", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })), h("br"), h("span", { class: "muted" }, t("input.leaderNote", { leader: seatName(c.leader), side: sideName(c.leader) })))
+        ? h(
+            "p",
+            { class: "contract" },
+            suited(t("input.contractLine", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })),
+            h("br"),
+            h("span", { class: "muted" }, t("input.leaderNote", { leader: seatName(c.leader), side: sideName(c.leader) })),
+            derived.transposed ? h("br") : null,
+            derived.transposed ? h("span", { class: "muted", testid: "transposed-note" }, t("input.transposedNote", { dealer: seatName(derived.dealer), vul: vulLabel })) : null,
+          )
         : h("p", { class: "muted" }, t("input.noContract")),
     );
     refreshHeadline();
@@ -744,7 +768,7 @@ export function mountApp(root: HTMLElement): void {
   /** Item 1: the problem itself, large, above the hand. */
   function refreshHeadline(): void {
     const c = derived.check;
-    const vulLabel = t(VULS.find(([v]) => v === state.vul)![1]);
+    const vulLabel = t(VULS.find(([v]) => v === derived.vul)![1]);
     const shareBanner = state.fromShare ? h("p", { class: "share-banner", testid: "share-banner" }, t("share.banner")) : null;
     const dailyBadge = state.isDaily ? h("span", { class: "daily-badge", testid: "daily-badge" }, t("daily.badge", { date: formatDailyLabel(state.dailyDate, getLang()) })) : null;
     const kids: Node[] = [];
@@ -753,7 +777,7 @@ export function mountApp(root: HTMLElement): void {
       c.contract && c.leader
         ? h("p", { class: "headline", testid: "contract-line" }, suited(t("quiz.headline", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })))
         : h("p", { class: "headline muted" }, t("input.noContract")),
-      h("p", { class: "muted meta" }, dailyBadge, t("quiz.meta", { dealer: seatName(state.dealer), vul: vulLabel, scoring: state.scoring === "IMP" ? t("unit.imp") : t("unit.mp") }), state.random ? "" : ` · ${t("quiz.custom")}`),
+      h("p", { class: "muted meta" }, dailyBadge, t("quiz.meta", { dealer: seatName(derived.dealer), vul: vulLabel, scoring: state.scoring === "IMP" ? t("unit.imp") : t("unit.mp") }), state.random ? "" : ` · ${t("quiz.custom")}`),
       auctionTable(),
     );
     slot.headline.replaceChildren(...kids);
@@ -841,7 +865,7 @@ export function mountApp(root: HTMLElement): void {
 
   function auctionTable(): HTMLElement {
     if (state.auction.length === 0) return h("p", { class: "muted" }, t("auction.empty"));
-    const start = SEATS.indexOf(state.dealer);
+    const start = SEATS.indexOf(derived.dealer);
     const cells: (string | null)[] = [...Array<null>(start).fill(null), ...state.auction.map((c) => callText(c))];
     const rows: HTMLElement[] = [];
     for (let i = 0; i < cells.length; i += 4) rows.push(h("tr", {}, [0, 1, 2, 3].map((k) => h("td", {}, cells[i + k] ? suited(cells[i + k]!) : ""))));
@@ -999,8 +1023,8 @@ export function mountApp(root: HTMLElement): void {
     handInput.value = formatHand(state.hand);
     auctionInput = h("input", { type: "text", class: "text", testid: "auction-input", spellcheck: "false", autocomplete: "off", placeholder: t("input.auctionHint"), oninput: () => setAuction(parseAuctionText(auctionInput.value).value, true) });
     auctionInput.value = formatAuction(state.auction);
-    dealerSelect = select(SEATS.map((s) => [s, seatName(s)] as [Seat, string]), state.dealer, "dealer-select", (v) => { state.dealer = v; state.random = null; state.isDaily = false; state.fromShare = false; problemChanged(); });
-    vulSelect = select(VULS.map(([v, k]) => [v, t(k)] as [Vul, string]), state.vul, "vul-select", (v) => { state.vul = v; state.random = null; state.isDaily = false; state.fromShare = false; problemChanged(); });
+    dealerSelect = select(SEATS.map((s) => [s, seatName(s)] as [Seat, string]), state.dealer, "dealer-select", (v) => { state.dealer = v; state.random = null; state.isDaily = false; state.fromShare = false; clearHash(); problemChanged(); });
+    vulSelect = select(VULS.map(([v, k]) => [v, t(k)] as [Vul, string]), state.vul, "vul-select", (v) => { state.vul = v; state.random = null; state.isDaily = false; state.fromShare = false; clearHash(); problemChanged(); });
     scoringSelect = select<Scoring>([["IMP", t("IMP")], ["MP", t("matchpoint")]], state.scoring, "scoring-select", (v) => { state.scoring = v; recompute(); refreshHeadline(); refreshControls(); evaluate(); });
     seedInput = h("input", { type: "number", min: "0", step: "1", class: "text seed", testid: "seed-input", onchange: () => {
       const n = Math.floor(Number(seedInput.value));

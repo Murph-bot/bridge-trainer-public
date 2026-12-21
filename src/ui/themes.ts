@@ -1,5 +1,5 @@
 import { inferConstraints, matchCalls } from "../engine/constraints.ts";
-import { sameSide, seatAfter } from "../engine/contract.ts";
+import { sameSide, seatAfter, transposeToWest } from "../engine/contract.ts";
 import { akProofApplies, deal as dealHands, makeRng } from "../engine/dealer.ts";
 import type { Rng } from "../engine/dealer.ts";
 import { analyse as handInfo } from "../engine/hand.ts";
@@ -66,8 +66,11 @@ export function generateSlamProblem(seed: number, own: SystemFile, opps: SystemF
   const rng = makeRng(seed);
   const template = SLAM_AUCTIONS[rng.int(SLAM_AUCTIONS.length)]!;
   const auction = [...template];
-  const dealer = SEATS[rng.int(4)]!;
-  const vul = VULS[rng.int(4)]!;
+  const rawDealer = SEATS[rng.int(4)]!;
+  const rawVul = VULS[rng.int(4)]!;
+  const rawCheck = checkAuction(auction, rawDealer);
+  if (!rawCheck.contract || !rawCheck.leader || rawCheck.errors.length > 0) return null;
+  const { dealer, vul } = transposeToWest(rawDealer, rawVul, rawCheck.leader);
   const { contract, leader, errors } = checkAuction(auction, dealer);
   if (!contract || !leader || errors.length > 0) return null;
 

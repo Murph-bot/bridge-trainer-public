@@ -25,6 +25,7 @@
   "input.randomFailed": { "en": "No suitable random problem was found for this seed; try another seed.", "el": "Δεν βρέθηκε κατάλληλη διανομή για αυτόν τον αριθμό· δοκιμάστε άλλον." },
   "input.contractLine": { "en": "Contract {contract}, declarer {declarer}; the lead comes from {leader}.", "el": "Συμβόλαιο {contract}, εκτελεστής: {declarer}· την αντάμ κάνει η θέση {leader}." },
   "input.leaderNote": { "en": "Your hand is {leader}'s: the partnership system is applied to {side}, the default 2/1 system to the opponents.", "el": "Παίζετε από τη θέση: {leader}. Στον άξονα {side} εφαρμόζεται το σύστημά σας, στους αντιπάλους το κλασικό 2/1." },
+  "input.transposedNote": { "en": "Table transposed so West leads (Dealer {dealer} · Vul: {vul}).", "el": "Το τραπέζι περιστράφηκε ώστε να κάνει αντάμ η Δύση (Μοιράζει: {dealer} · Μανς: {vul})." },
   "input.noContract": { "en": "no contract yet", "el": "δεν υπάρχει ακόμη συμβόλαιο" },
   "auction.empty": { "en": "No calls yet.", "el": "Καμία δήλωση ακόμη." },
 

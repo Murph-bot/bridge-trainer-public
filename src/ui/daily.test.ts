@@ -22,7 +22,9 @@ describe("daily problem helpers", () => {
     const c = dailySeed("2026-12-22", SS, OPPS);
     expect(a).toBe(b);
     expect(a).not.toBe(c);
-    expect(generateProblem(a, SS, OPPS)).not.toBeNull();
+    const p = generateProblem(a, SS, OPPS);
+    expect(p).not.toBeNull();
+    expect(p!.leader).toBe("W");
   });
 
   it("formats short localized daily labels", () => {
