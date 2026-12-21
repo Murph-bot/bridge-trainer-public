@@ -333,6 +333,11 @@ export function mountApp(root: HTMLElement): void {
     state.firstPick ??= card;
     refreshHand();
     evaluate();
+    // Phones: the verdict is below the hand, so bring it into view.
+    if (typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches) {
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      requestAnimationFrame(() => slot.results.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+    }
   }
 
   // ---- views --------------------------------------------------------------------------------------------------------
@@ -485,7 +490,7 @@ export function mountApp(root: HTMLElement): void {
         cards.length === 0
           ? h("span", { class: "muted" }, "—")
           : cards.map((c) =>
-              h("button", { type: "button", class: `card ${s === "H" || s === "D" ? "red" : "black"} ${state.userCard === c ? "selected" : ""}`, testid: `lead-${c}`, disabled: !ready, onclick: () => pickLead(c) }, rankText(c[0] as never)),
+              h("button", { type: "button", class: `card ${s === "H" || s === "D" ? "red" : "black"} ${state.userCard === c ? "selected" : ""}`, testid: `lead-${c}`, disabled: !ready, onclick: () => pickLead(c) }, h("span", { class: "rank" }, rankText(c[0] as never)), h("span", { class: "pip", "aria-hidden": "true" }, SUIT_SYMBOL[s])),
             ),
       );
     });
@@ -569,7 +574,7 @@ export function mountApp(root: HTMLElement): void {
       "section",
       { class: "panel quiz" },
       h("div", { class: "quiz-top" }, h("h2", {}, t("input.title")), container("chip", "div", "muted chip"), h("button", { type: "button", class: "primary", testid: "random-btn", onclick: nextProblem }, t("quiz.new"))),
-      container("headline"),
+      container("headline", "div", "felt"),
       container("hand", "div", "hand-panel"),
       h("div", { class: "row run-row" }, rerunBtn, refineBtn, cancelBtn, progress),
     );
@@ -601,7 +606,13 @@ export function mountApp(root: HTMLElement): void {
     const side = h("aside", { class: "side" }, progressPanel, editor, settingsPanel, renderAbout());
 
     root.replaceChildren(
-      h("header", { class: "top" }, h("div", {}, h("h1", {}, t("app.title")), h("p", { class: "muted" }, t("app.subtitle"))), h("div", { class: "langs", role: "group", "aria-label": t("app.language") }, langButton("el"), langButton("en"))),
+      h(
+        "header",
+        { class: "top" },
+        h("div", { class: "brand" }, h("span", { class: "logo", "aria-hidden": "true" }, h("span", { class: "black" }, "♠"), h("span", { class: "red" }, "♥")), h("h1", {}, t("app.title"))),
+        h("div", { class: "langs", role: "group", "aria-label": t("app.language") }, langButton("el"), langButton("en")),
+        h("p", { class: "muted subtitle" }, t("app.subtitle")),
+      ),
       h("main", { class: "layout" }, main, side),
     );
     refreshProgress();
