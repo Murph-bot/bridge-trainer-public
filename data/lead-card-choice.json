@@ -102,7 +102,34 @@
    }
   },
   {
-   "holding": "KJTx / KJTxx",
+   "holding": "AQJ / AQJx / AQJxx",
+   "vs_NT": {
+    "card": "Q"
+   },
+   "vs_suit": {
+    "card": "A"
+   }
+  },
+  {
+   "holding": "AJT / AJTx / AJTxx",
+   "vs_NT": {
+    "card": "J"
+   },
+   "vs_suit": {
+    "card": "A"
+   }
+  },
+  {
+   "holding": "AT9 / AT9x",
+   "vs_NT": {
+    "card": "T"
+   },
+   "vs_suit": {
+    "card": "A"
+   }
+  },
+  {
+   "holding": "KJT / KJTx / KJTxx",
    "vs_NT": {
     "card": "J"
    },
@@ -111,12 +138,21 @@
    }
   },
   {
+   "holding": "KT9 / KT9x / QT9 / QT9x",
+   "vs_NT": {
+    "card": "T"
+   },
+   "vs_suit": {
+    "card": "T"
+   }
+  },
+  {
    "holding": "Kxx / Kxxx / Kxxxx",
    "vs_NT": {
     "card": "low / 4th best"
    },
    "vs_suit": {
-    "card": "low"
+    "card": "low / 4th best"
    }
   },
   {
@@ -147,12 +183,12 @@
    }
   },
   {
-   "holding": "Qxx / Qxxx",
+   "holding": "Qxx / Qxxx / Qxxxx",
    "vs_NT": {
     "card": "low / 4th best"
    },
    "vs_suit": {
-    "card": "low"
+    "card": "low / 4th best"
    }
   },
   {
@@ -174,12 +210,21 @@
    }
   },
   {
-   "holding": "Jxx / Jxxx",
+   "holding": "Jxx / Jxxx / Jxxxx",
    "vs_NT": {
     "card": "low / 4th best"
    },
    "vs_suit": {
-    "card": "low"
+    "card": "low / 4th best"
+   }
+  },
+  {
+   "holding": "T9x / T9xx",
+   "vs_NT": {
+    "card": "T"
+   },
+   "vs_suit": {
+    "card": "T"
    }
   },
   {

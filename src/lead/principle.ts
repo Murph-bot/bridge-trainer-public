@@ -41,6 +41,7 @@ function hasTouchingHonours(ranks: readonly Rank[]): boolean {
     ["K", "Q"],
     ["Q", "J"],
     ["J", "T"],
+    ["T", "9"],
   ];
   return pairs.some(([a, b]) => set.has(a) && set.has(b));
 }
@@ -52,6 +53,7 @@ function isTopOrInSequence(ranks: readonly Rank[], cardRank: Rank): boolean {
     ["K", "Q"],
     ["Q", "J"],
     ["J", "T"],
+    ["T", "9"],
   ];
   return pairs.some(([a, b]) => set.has(a) && set.has(b) && (cardRank === a || cardRank === b));
 }

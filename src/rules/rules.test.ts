@@ -206,12 +206,67 @@ describe("acceptance: T11 card choice", () => {
     ["8642", "6"],
     ["K852", "2"],
     ["Q73", "3"],
-    ["T983", "9"],
+    ["T983", "T"],
     ["9852", "8"],
     ["K8532", "3"],
     ["T852", "8"],
+    // 3rd from 3 cards under single or double non-touching honours
+    ["K85", "5"],
+    ["J85", "5"],
+    ["KJ7", "7"],
+    ["KT7", "7"],
+    ["QT7", "7"],
+    // 4th from 4+ cards under single or double non-touching honours
+    ["KJ75", "5"],
+    ["KJ95", "5"],
+    ["KJ852", "5"],
+    // Top of interior sequences and touching sequences (not Journalist 10/9)
+    ["KJ10", "J"],
+    ["KJ104", "J"],
+    ["KJ1052", "J"],
+    ["K109", "T"],
+    ["Q109", "T"],
+    ["Q1094", "T"],
+    ["1098", "T"],
+    ["10985", "T"],
+    ["1095", "T"],
+    ["QJ1095", "Q"],
+    ["QJ85", "Q"],
+    ["J1085", "J"],
+    ["J1095", "J"],
+    // No honour above 10
+    ["864", "6"],
+    ["T85", "8"],
   ])("%s -> %s against NT and against a suit (partnership table, rows %#)", (holding, want) => {
     expect(card(holding, "NT")).toBe(want);
+    expect(card(holding, "suit")).toBe(want);
+  });
+  it.each([
+    ["AQ7", "7"],
+    ["AJ7", "7"],
+    ["A85", "5"],
+    ["AQ75", "5"],
+    ["AQ752", "5"],
+    ["AJ73", "3"],
+    ["A8532", "3"],
+    ["AJ10", "J"],
+    ["AJ104", "J"],
+    ["AQJ", "Q"],
+    ["AQJ5", "Q"],
+    ["AQJ105", "Q"],
+    ["A109", "T"],
+    ["A1094", "T"],
+    ["AQ109", "T"],
+    ["AKQ", "K"],
+  ])("%s -> %s against NT", (holding, want) => {
+    expect(card(holding, "NT")).toBe(want);
+  });
+  it.each([
+    ["AQJ", "A"],
+    ["AJ10", "A"],
+    ["A109", "A"],
+    ["AKQ", "A"],
+  ])("%s -> %s against a suit (ace without king)", (holding, want) => {
     expect(card(holding, "suit")).toBe(want);
   });
   it("optional agreements are off unless a setting turns them on", () => {
@@ -241,20 +296,23 @@ describe("acceptance: T11 card choice", () => {
   ])("G-LEAD-1: %s against %s -> %s", (holding, type, want) => {
     expect(card(holding, type as "NT" | "suit")).toBe(want);
   });
-  it("bare AK: K only against a suit; the generic doubleton row (top card) applies against NT because 'AK, AKx, AKxx' is not length-qualified", () => {
+  it("bare AK: K only against a suit; the generic doubleton row (top card) applies against NT because 'AK (3+ cards)' is length-qualified", () => {
     expect(card("AK", "suit")).toBe("K");
     expect(card("AK", "NT")).toBe("A");
     expect(card("KQ", "NT")).toBe("K");
   });
-  it.each(["AKx", "AKxx", "AKxxx", "AKxxxx"])("AKx(x) means AK plus one or more small cards: %s leads the A against a suit", (holding) => {
+  it.each(["AKx", "AKxx", "AKxxx", "AKxxxx"])("AK (3+ cards) means AK plus one or more cards: %s leads the A against a suit", (holding) => {
     expect(agreedCard(tables, [...holding] as Rank[], "suit", "IMP", "side")).toMatchObject({ ranks: ["A"], source: "partnership", ref: "order 4" });
   });
   it("partnership rows beat the book where they disagree", () => {
     expect(card("AK2", "NT")).toBe("K");
-    expect(card("KJ104", "NT")).toBe("T");
+    expect(card("KJ104", "NT")).toBe("J");
   });
   it("falls back to lead-card-choice.json when the partnership table has no row", () => {
     expect(agreedCard(tables, ["A", "J", "9"], "suit", "IMP", "side")).toMatchObject({ ranks: ["A"], source: "partnership" });
     expect(agreedCard({ partnership: [], book: tables.book }, ["K", "Q", "J", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["K"], source: "book" });
+    expect(agreedCard({ partnership: [], book: tables.book }, ["A", "Q", "J", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["Q"], source: "book" });
+    expect(agreedCard({ partnership: [], book: tables.book }, ["K", "J", "T", "4"], "suit", "IMP", "side")).toMatchObject({ ranks: ["J"], source: "book" });
+    expect(agreedCard({ partnership: [], book: tables.book }, ["K", "T", "9", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["T"], source: "book" });
   });
 });

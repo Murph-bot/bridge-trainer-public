@@ -1,4 +1,4 @@
-import type { Card, Contract, Deal, Rank, Vul } from "../engine/types.ts";
+import type { Card, Contract, Deal, Rank, Suit, Vul } from "../engine/types.ts";
 import type { LeadConfig } from "../lead/config.ts";
 import { partnershipCard } from "../rules/carding.ts";
 import type { AgreedCard, CardTables } from "../rules/carding.ts";
@@ -182,10 +182,23 @@ export function makeRater(inp: RaterInput) {
   const [lo, hi] = [Math.min(...rs), Math.max(...rs)];
   const sROf = (o: LeadOption): number => (hi === lo ? 1 : (R(o) - lo) / (hi - lo));
 
+  const agreedForSuit = (suit: Suit): AgreedCard | null => {
+    // Only the partnership's own card table can be "wrong"; a book rule that decides top-vs-low (technical) overrides the table.
+    const technical = ev.hits.some((h) => h.kind === "recommend" && h.technical && h.cards.some((c) => c[1] === suit));
+    if (technical) return null;
+    const suitRanks = sortedRanks(inp.leaderHand.filter((c) => c[1] === suit).map((c) => c[0] as Rank));
+    return partnershipCard(inp.cards.partnership, suitRanks, ctx.contractType, inp.cards.options);
+  };
+  const agreedRep = (o: LeadOption): Card => {
+    const ag = agreedForSuit(o.suit);
+    const match = ag?.ranks.map((r) => (r + o.suit) as Card).find((c) => o.cards.includes(c));
+    return match ?? o.rep;
+  };
+
   const rate = (userCard: Card, weights: { dd: number; rules: number }): RateResult => {
     const userOpt = options.find((o) => o.cards.includes(userCard));
     if (!userOpt) throw new Error(`user card ${userCard} is not in the leader's hand`);
-    const repOf = (o: LeadOption): Card => (o.cards.includes(userCard) ? userCard : o.rep);
+    const repOf = (o: LeadOption): Card => (o.cards.includes(userCard) ? userCard : agreedRep(o));
     const optCards = options.map(repOf);
     const bestCard = optCards.reduce((best, c) => {
       const d = value(c) - value(best);
@@ -207,11 +220,8 @@ export function makeRater(inp: RaterInput) {
     const sR = sROf(userOpt);
     const optionRows: OptionRow[] = ranked.map((c) => ({ card: c, cards: ownOf(c).cards, pDef: stat.get(c)!.pDef, eDef: stat.get(c)!.eDef, loss: lossOf(c).loss, sR: sROf(ownOf(c)) }));
 
-    const suit = userCard[1]!;
-    const suitRanks = sortedRanks(inp.leaderHand.filter((c) => c[1] === suit).map((c) => c[0] as Rank));
-    // Only the partnership's own card table can be "wrong"; a book rule that decides top-vs-low (technical) overrides the table.
-    const technical = ev.hits.some((h) => h.kind === "recommend" && h.technical && h.cards.some((c) => c[1] === suit));
-    const agreed = technical ? null : partnershipCard(inp.cards.partnership, suitRanks, ctx.contractType, inp.cards.options);
+    const suit = userCard[1] as Suit;
+    const agreed = agreedForSuit(suit);
     const agreedCardId = agreed && !agreed.ranks.includes(userCard[0] as Rank) ? ((agreed.ranks[0]! + suit) as Card) : null;
     let penalised = false;
     if (agreedCardId && cols.has(agreedCardId)) {
