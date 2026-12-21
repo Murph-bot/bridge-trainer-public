@@ -101,7 +101,7 @@ function textbook(a: Analysis): HTMLElement {
       h(
         "li",
         { class: `rule ${r.relation}`, testid: `rule-${r.ruleId}` },
-        h("div", {}, h("strong", {}, r.ruleId), " · ", t(`res.relation.${r.relation}`), " · ", t(`res.evidence.${r.evidence}`)),
+        h("div", {}, h("strong", {}, r.ruleId), " · ", t(`res.relation.${r.relation}`), " · ", t(`res.evidence.${r.evidence}`), r.book ? h("span", { class: "muted source" }, ` · ${r.page ? t("res.source.page", { book: r.book, page: r.page }) : r.book}`) : null),
         h("div", { class: "rule-text" }, ruleText(r.ruleId, r.text)),
       ),
     ),
@@ -133,6 +133,27 @@ export function ddOnlyWarning(a: Analysis): { best: Card[]; alt: Card[] } | null
   if (!best || best.sR > UNSUPPORTED) return null;
   const alt = opts.find((o) => o.sR >= SUPPORTED);
   return alt ? { best: best.cards, alt: alt.cards } : null;
+}
+
+/** The gap in the deciding metric's own unit: P(defeat) in percentage points, tricks, or IMPs. */
+function gapText(metric: string, x: number): string {
+  return metric === "Pdef" ? t("res.trust.unit.pdef", { x: pct(x) }) : metric === "Edef" ? t("res.trust.unit.tricks", { x: x.toFixed(2) }) : t("res.trust.unit.imp", { x: x.toFixed(2) });
+}
+
+/** Item "more legit": how this verdict was reached and how sure it is, in plain words, with the evidence the engine has. */
+function trustView(a: Analysis, userCard: Card): HTMLElement {
+  const d = a.explanation.decision;
+  const n = a.sample.n;
+  const lines: (string | DocumentFragment)[] = [t("res.trust.solver", { n })];
+  if (d) {
+    const best = cardText(d.top);
+    if (a.sample.adaptive?.capped) lines.push(t("res.trust.nearTie", { n }));
+    else if (d.userStatus === "outside") lines.push(suited(t("res.trust.clear", { best, gap: gapText(d.metric, d.gap), se: gapText(d.metric, d.gapSe), k: d.noiseK })));
+    else if (d.userStatus === "noise") lines.push(suited(t("res.trust.tie", { card: cardText(userCard), best })));
+    else lines.push(t(a.sample.adaptive ? "res.trust.topClear" : "res.trust.top"));
+  }
+  lines.push(t("res.trust.seed", { seed: a.sample.seed }));
+  return h("div", { class: "trust", testid: "trust" }, h("h3", {}, t("res.trust.title")), h("ul", {}, lines.map((x) => h("li", {}, x))));
 }
 
 const SEAT_ORDER = ["N", "E", "S", "W"] as const;
@@ -221,6 +242,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
   const warn = ddOnlyWarning(a);
   if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
 
+  body.append(trustView(a, userCard));
   body.append(
     h("h3", {}, t("res.verdict")),
     h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
@@ -284,6 +306,6 @@ export function renderAbout(): HTMLElement {
     "details",
     { class: "panel about", testid: "about-panel" },
     h("summary", {}, t("about.title")),
-    h("ul", {}, ["about.limit1", "about.limit2", "about.limit3", "about.local"].map((k) => h("li", {}, t(k)))),
+    h("ul", {}, ["about.method", "about.validation", "about.limit1", "about.limit2", "about.limit3", "about.local"].map((k) => h("li", {}, t(k)))),
   );
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { dataPackPlugin } from "./scripts/data-pack.mjs";
 
@@ -46,7 +47,13 @@ function stripSources(): Plugin {
   };
 }
 
+// `vite preview` serves the same security headers as Vercel, so the smoke test runs under the production CSP.
+const vercelHeaders = Object.fromEntries(
+  (JSON.parse(readFileSync(new URL("./vercel.json", import.meta.url), "utf8")) as { headers: { headers: { key: string; value: string }[] }[] }).headers[0]!.headers.map((x) => [x.key, x.value]),
+);
+
 export default defineConfig({
   plugins: [dataPackPlugin(), stripSources()],
+  preview: { headers: vercelHeaders },
   worker: { plugins: () => [dataPackPlugin(), stripSources()] },
 });

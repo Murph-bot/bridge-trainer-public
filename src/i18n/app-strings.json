@@ -183,5 +183,21 @@
   "progress.family.suit": { "en": "Suit contracts", "el": "Συμβόλαια με ατού" },
   "progress.family.slam": { "en": "Slams", "el": "Σλεμ" },
   "progress.weakest": { "en": "Most room to improve: {family}", "el": "Περισσότερο περιθώριο βελτίωσης: {family}" },
-  "progress.reset": { "en": "Reset progress", "el": "Μηδενισμός προόδου" }
+  "progress.reset": { "en": "Reset progress", "el": "Μηδενισμός προόδου" },
+
+  "res.trust.title": { "en": "How this verdict was reached", "el": "Πώς βγήκε αυτή η κρίση" },
+  "res.trust.solver": { "en": "Every lead was played out exactly by the DDS double-dummy solver on {n} random deals that fit your hand and the auction.", "el": "Κάθε έξοδος παίχτηκε με ακρίβεια από τον επιλυτή διπλού ανοιχτού DDS σε {n} τυχαίες διανομές που ταιριάζουν στο χέρι σας και στις αγορές." },
+  "res.trust.nearTie": { "en": "Near-tie: even after {n} deals the two best leads are within sampling noise, so either is a sound choice.", "el": "Ουσιαστική ισοπαλία: ακόμη και μετά από {n} διανομές οι δύο καλύτερες έξοδοι είναι εντός στατιστικού σφάλματος, άρα και οι δύο είναι σωστές επιλογές." },
+  "res.trust.clear": { "en": "Clear difference: {best} is ahead by {gap} (± {se}), more than {k} standard errors, so more deals would almost certainly not change the order.", "el": "Σαφής διαφορά: το {best} προηγείται κατά {gap} (± {se}), πάνω από {k} τυπικά σφάλματα, άρα περισσότερες διανομές σχεδόν σίγουρα δεν θα άλλαζαν τη σειρά." },
+  "res.trust.tie": { "en": "Statistical tie: {card} is within sampling noise of {best}.", "el": "Στατιστική ισοπαλία: το {card} είναι εντός στατιστικού σφάλματος από το {best}." },
+  "res.trust.top": { "en": "Your lead ranks first on this sample.", "el": "Η έξοδός σας είναι πρώτη σε αυτό το δείγμα." },
+  "res.trust.topClear": { "en": "Your lead ranks first, ahead of the next lead by more than the sampling noise.", "el": "Η έξοδός σας είναι πρώτη, μπροστά από την επόμενη πέρα από το στατιστικό σφάλμα." },
+  "res.trust.seed": { "en": "Reproducible: seed {seed}. The same problem link always gives the same deals and the same numbers.", "el": "Αναπαραγώγιμο: σπόρος {seed}. Ο ίδιος σύνδεσμος προβλήματος δίνει πάντα τις ίδιες διανομές και τους ίδιους αριθμούς." },
+  "res.trust.unit.pdef": { "en": "{x} percentage points of P(defeat)", "el": "{x} ποσοστιαίες μονάδες Π(πτώση)" },
+  "res.trust.unit.tricks": { "en": "{x} tricks per deal", "el": "{x} λεβέ ανά διανομή" },
+  "res.trust.unit.imp": { "en": "{x} IMP per deal", "el": "{x} IMP ανά διανομή" },
+  "res.source.page": { "en": "{book}, p. {page}", "el": "{book}, σελ. {page}" },
+
+  "about.method": { "en": "Method: for each problem the app deals the hidden cards many times so that they fit the auction, solves every deal exactly with DDS (the double-dummy solver used across bridge software) and ranks the leads by their average result. Lead rules from published books only settle near-ties.", "el": "Μέθοδος: για κάθε πρόβλημα η εφαρμογή μοιράζει πολλές φορές τα κρυφά φύλλα ώστε να ταιριάζουν στις αγορές, λύνει κάθε διανομή με ακρίβεια με το DDS (τον επιλυτή διπλού ανοιχτού που χρησιμοποιεί το λογισμικό μπριτζ) και κατατάσσει τις εξόδους με βάση το μέσο αποτέλεσμά τους. Οι κανόνες εξόδου από δημοσιευμένα βιβλία ξεκαθαρίζουν μόνο τις οριακές περιπτώσεις." },
+  "about.validation": { "en": "Checked against 771 opening-lead problems from published simulation studies (5,000 double-dummy deals each): on the 360 problems kept out of tuning, the app's double-dummy ranking picked the published best lead 79% of the time at IMPs, and had it in its top three 94% of the time.", "el": "Ελέγχθηκε σε 771 προβλήματα αρχικής εξόδου από δημοσιευμένες μελέτες προσομοίωσης (5.000 διανομές διπλού ανοιχτού το καθένα): στα 360 προβλήματα που κρατήθηκαν εκτός ρύθμισης, η κατάταξη διπλού ανοιχτού της εφαρμογής βρήκε τη δημοσιευμένη καλύτερη έξοδο στο 79% στα IMP και την είχε στις τρεις πρώτες στο 94%." }
 }
