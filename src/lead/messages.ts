@@ -13,7 +13,7 @@ export const EXPLAIN_EN: Record<Key, string> = {
   "explain.verdict.noiseBehind": "{card} is within sampling noise of {best}, which the lead rules {rules} prefer.",
   "explain.verdict.noiseTie": "{card} is within sampling noise of {best}; no lead rule separates them, so the double-dummy order puts {best} first.",
   "explain.defeat": "{card} beats the contract on {pDefPct}% of {n} deals and takes {eDef} defence tricks on average.",
-  "explain.best": "Best lead {card}: beats the contract on {pDefPct}% of deals, {eDef} tricks on average; {card} loses {loss} per deal ({unit}).",
+  "explain.best": "Best lead {card}: beats the contract on {pDefPct}% of deals, {eDef} tricks on average; {user} loses {loss} per deal ({unit}).",
   "explain.card.wrongCard": "Right suit, wrong card per your agreements: {agreed} is the agreed card ({source} table), not {card}.",
   "explain.signal.ntAce": "Against notrump the ace asks partner to unblock (play an honour) or give count.",
   "explain.signal.ntKing": "Against notrump the king asks partner for attitude (encouraging or discouraging).",

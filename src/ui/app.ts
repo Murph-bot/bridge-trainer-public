@@ -4,14 +4,15 @@ import { CHUNK_SIZE } from "../dd/job.ts";
 import type { PoolResult } from "../dd/pool.ts";
 import { RANKS, SEATS, SUITS } from "../engine/types.ts";
 import type { Call, Card, Seat, Suit, Vul } from "../engine/types.ts";
-import { analyse, analyseSolved, defaultRulebook, needsMoreDeals, prepare } from "../lead/analyse.ts";
+import { analyse, analyseSolved, defaultRulebook, needsMoreDeals, planFor, prepare, solveAdaptive } from "../lead/analyse.ts";
 import type { AnalyseSettings, LeadProblem, Prepared } from "../lead/analyse.ts";
 import { weightsFor } from "../lead/config.ts";
 import { getLang, loadLang, setLang, t } from "../i18n/i18n.ts";
 import type { Lang } from "../i18n/i18n.ts";
 import type { Scoring } from "../rules/types.ts";
-import { ALL_BIDS, checkProblem, legalCalls } from "./auction.ts";
+import { ALL_BIDS, checkAuction, checkProblem, legalCalls } from "./auction.ts";
 import type { ProblemCheck } from "./auction.ts";
+import { dailySeed, formatDailyLabel, formatProblemHash, localDateKey, parseProblemHash } from "./daily.ts";
 import { h, suited } from "./dom.ts";
 import { callText, contractText, formatAuction, formatHand, rankText, SUIT_SYMBOL, seatName, sideName, sortCards } from "./format.ts";
 import { generateProblem } from "./random.ts";
@@ -22,11 +23,14 @@ import { OPPONENT_SYSTEM, PARTNERSHIP_SYSTEM, profilesFor } from "./systems.ts";
 import { FAMILIES, average, emptyStats, familyOf, loadStats, record, saveStats, weakest } from "./stats.ts";
 import type { Stats } from "./stats.ts";
 import { parseAuctionText, parseHandText } from "./text.ts";
+import { generateSlamProblem, generateThemedProblem, partnerOvercalled, THEMES } from "./themes.ts";
+import type { Theme } from "./themes.ts";
 
 /** First solve of a problem; more deals are added automatically while the two best leads are within noise (lead-config.json "adaptive"). */
 const DEALS_DEFAULT = 200;
 const DEALS_REFINED = 1000;
 const POOL_SIZE = 4;
+const WARMUP_DELAY_MS = 350;
 const CLUB_INSTAGRAM = "https://www.instagram.com/oamh_bridge/";
 const VULS: [Vul, string][] = [["none", "vul.none"], ["NS", "vul.NS"], ["EW", "vul.EW"], ["both", "vul.all"]];
 
@@ -48,6 +52,11 @@ interface State {
   /** The first card picked for this problem: only that lead counts towards the progress panel. */
   firstPick: Card | null;
   recorded: boolean;
+  theme: Theme;
+  isDaily: boolean;
+  dailyDate: string;
+  fromShare: boolean;
+  shareCopied: boolean;
 }
 
 interface Derived {
@@ -62,6 +71,21 @@ interface Derived {
 interface Cache {
   key: string;
   solved: PoolResult;
+}
+
+interface BgJob {
+  kind: "current" | "next";
+  key: string;
+  problem: RandomProblem;
+  theme: Theme;
+  scoring: Scoring;
+  controller: AbortController;
+  promise: Promise<PoolResult>;
+  done: PoolResult | null;
+  partial: PoolResult | null;
+  error: unknown;
+  onChunk: ((p: PoolResult) => void) | null;
+  adopted: boolean;
 }
 
 const fresh = (): State => ({
@@ -80,10 +104,13 @@ const fresh = (): State => ({
   randomFailed: false,
   firstPick: null,
   recorded: false,
+  theme: "all",
+  isDaily: false,
+  dailyDate: localDateKey(),
+  fromShare: false,
+  shareCopied: false,
 });
 
-/** Random problems are shareable as #s=<seed>. */
-const HASH_RE = /^#s=(\d{1,10})$/;
 const randomSeed = (): number => Math.floor(Math.random() * 1_000_000_000);
 /** Seeds tried one after another when a seed yields no usable problem. */
 const SEED_TRIES = 20;
@@ -92,6 +119,15 @@ const idleRun = (): RunView => ({ status: "idle", targetDeals: DEALS_DEFAULT, wa
 
 /** Defence-side conflicts the constraint inference reported, for the impossible-constraints message. */
 const conflictsOf = (prep: Prepared): string[] => SEATS.flatMap((s) => prep.job.constraints[s].conflicts.map((c) => `${seatName(s)}: ${c}`));
+
+function dealKeyFor(hand: readonly Card[], auction: readonly Call[], dealer: Seat, vul: Vul, seed: number, defeatOnly: boolean, slamDisc: boolean | null): string {
+  return JSON.stringify([sortCards(hand), auction, dealer, vul, seed, defeatOnly, slamDisc]);
+}
+
+function scrollToTop(): void {
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo?.({ top: 0, behavior: reduce ? "auto" : "smooth" });
+}
 
 export function mountApp(root: HTMLElement): void {
   const state = fresh();
@@ -102,6 +138,11 @@ export function mountApp(root: HTMLElement): void {
   let runId = 0;
   let controller: AbortController | null = null;
   let pool: ReturnType<typeof createBrowserPool> | null = null;
+  let bgJob: BgJob | null = null;
+  let bgTimer: ReturnType<typeof setTimeout> | null = null;
+  let shareTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const todaySeed = (dateKey: string): number => dailySeed(dateKey, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
 
   // Elements that survive refreshes (inputs, controls) are created per mount; the rest are rebuilt from state.
   let handInput: HTMLInputElement;
@@ -116,11 +157,14 @@ export function mountApp(root: HTMLElement): void {
   let slider: HTMLInputElement;
   let sliderValue: HTMLElement;
   let sliderNote: HTMLElement;
+  let sliderRow: HTMLElement;
+  let resetWBtn: HTMLButtonElement;
+  let dailyBtn: HTMLButtonElement;
   let progress: HTMLElement;
   let rerunBtn: HTMLButtonElement;
   let refineBtn: HTMLButtonElement;
   let cancelBtn: HTMLButtonElement;
-  const slot: Record<"handErrors" | "count" | "picker" | "auctionErrors" | "bidBox" | "contract" | "random" | "hand" | "results" | "headline" | "progress" | "chip", HTMLElement> = {} as never;
+  const slot: Record<"handErrors" | "count" | "picker" | "auctionErrors" | "bidBox" | "contract" | "random" | "hand" | "results" | "headline" | "progress" | "chip" | "themes", HTMLElement> = {} as never;
 
   const slam = (): boolean => (derived.check.contract?.level ?? 0) >= 6;
 
@@ -167,15 +211,50 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function dealKey(): string {
-    return JSON.stringify([sortCards(state.hand), state.auction, state.dealer, state.vul, state.seed, state.defeatOnly, slam() ? state.disciplined : null]);
+    return dealKeyFor(state.hand, state.auction, state.dealer, state.vul, state.seed, state.defeatOnly, slam() ? state.disciplined : null);
   }
 
-  // ---- analysis -------------------------------------------------------------------------------------------------
+  function currentRandomProblem(): RandomProblem | null {
+    if (state.random) return state.random;
+    const c = derived.check;
+    if (c.errors.length > 0 || c.handErrors.length > 0 || !c.leader) return null;
+    return {
+      seed: state.seed,
+      deal: { N: [], E: [], S: [], W: [] },
+      dealer: state.dealer,
+      vul: state.vul,
+      auction: state.auction,
+      leader: c.leader,
+      hand: state.hand,
+      rules: state.auction.map(() => null),
+    };
+  }
+
+  // ---- analysis & background pre-solving ----------------------------------------------------------------------------
+
+  function clearBgTimer(): void {
+    if (bgTimer !== null) {
+      clearTimeout(bgTimer);
+      bgTimer = null;
+    }
+  }
+
+  function stopBg(): void {
+    clearBgTimer();
+    if (bgJob) {
+      const job = bgJob;
+      bgJob = null;
+      job.onChunk = null;
+      if (!job.done) job.controller.abort();
+    }
+  }
 
   function stop(): void {
     runId++;
-    controller?.abort();
+    const ctl = controller;
     controller = null;
+    if (bgJob && bgJob.controller === ctl) bgJob = null;
+    ctl?.abort();
   }
 
   function contiguous(solved: PoolResult): PoolResult {
@@ -191,7 +270,157 @@ export function mountApp(root: HTMLElement): void {
     run = { ...run, status: "done", analysis, solved: cache!.solved, message: undefined, conflicts: [] };
   }
 
+  function startBg(kind: "current" | "next", rp: RandomProblem, theme: Theme): void {
+    if (run.status === "running" || bgJob || state.defeatOnly) return;
+    const c = checkAuction(rp.auction, rp.dealer);
+    if (!c.contract || !c.leader) return;
+    const isSlam = c.contract.level >= 6;
+    const leadProb: LeadProblem = {
+      hand: rp.hand,
+      auction: rp.auction,
+      dealer: rp.dealer,
+      vul: rp.vul,
+      scoring: state.scoring,
+      userCard: rp.hand[0]!,
+      profiles: profilesFor(c.leader),
+    };
+    const book = defaultRulebook();
+    let prep: Prepared;
+    try {
+      prep = prepare(leadProb, { deals: DEALS_DEFAULT, seed: rp.seed, dealTimeoutMs: 10000, disciplined: false, adaptive: true }, book);
+    } catch {
+      return;
+    }
+    const key = dealKeyFor(rp.hand, rp.auction, rp.dealer, rp.vul, rp.seed, state.defeatOnly, isSlam ? prep.akProof : null);
+    if (cache?.key === key) return;
+    const ctl = new AbortController();
+    pool ??= createBrowserPool(POOL_SIZE);
+    const plan = planFor(book, true);
+    const job: BgJob = {
+      kind,
+      key,
+      problem: rp,
+      theme,
+      scoring: state.scoring,
+      controller: ctl,
+      promise: Promise.resolve({} as PoolResult),
+      done: null,
+      partial: null,
+      error: null,
+      onChunk: null,
+      adopted: false,
+    };
+    bgJob = job;
+    job.promise = solveAdaptive(prep, pool, {
+      deals: DEALS_DEFAULT,
+      plan,
+      items: [{ p: leadProb, prep }],
+      book,
+      signal: ctl.signal,
+      onProgress: (partial) => {
+        if (ctl.signal.aborted) return;
+        job.partial = partial;
+        job.onChunk?.(partial);
+      },
+    })
+      .then((solved) => {
+        if (!ctl.signal.aborted && bgJob === job) {
+          job.done = contiguous(solved);
+        }
+        return solved;
+      })
+      .catch((err) => {
+        job.error = err;
+        if (bgJob === job && !job.adopted) bgJob = null;
+        throw err;
+      });
+    // Prevent unhandled rejection when a background job isn't adopted.
+    job.promise.catch(() => {});
+  }
+
+  function scheduleWarmup(): void {
+    clearBgTimer();
+    if (state.userCard || run.status !== "idle" || bgJob || state.defeatOnly) return;
+    const rp = currentRandomProblem();
+    if (!rp) return;
+    const key = dealKey();
+    if (cache?.key === key) return;
+    bgTimer = setTimeout(() => {
+      bgTimer = null;
+      if (state.userCard || run.status !== "idle" || bgJob) return;
+      const latest = currentRandomProblem();
+      if (latest && dealKey() === key) startBg("current", latest, state.theme);
+    }, WARMUP_DELAY_MS);
+  }
+
+  function startPrefetchNext(): void {
+    if (bgJob || run.status === "running" || state.defeatOnly) return;
+    const nextRp = generateThemedProblem(state.theme, randomSeed(), PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM, 80);
+    if (!nextRp) return;
+    startBg("next", nextRp, state.theme);
+  }
+
+  async function adoptBg(job: BgJob, p: LeadProblem): Promise<void> {
+    if (controller === job.controller) runId++;
+    else stop();
+    const id = runId;
+    const t0 = performance.now();
+    job.adopted = true;
+    controller = job.controller;
+    const key = job.key;
+    const makePartialAnalysis = (partial: PoolResult) => {
+      const s = settings(Math.max(DEALS_DEFAULT, partial.deals.length), true);
+      const prep = prepare(p, s);
+      return analyseSolved(p, s, prep, partial);
+    };
+    run = {
+      status: "running",
+      targetDeals: DEALS_DEFAULT,
+      wallMs: 0,
+      conflicts: [],
+      solved: job.partial ?? undefined,
+      analysis: job.partial ? makePartialAnalysis(job.partial) : undefined,
+    };
+    refreshControls();
+    refreshResults();
+    job.onChunk = (partial) => {
+      if (id !== runId) return;
+      try {
+        run = { ...run, status: "running", analysis: makePartialAnalysis(partial), solved: partial, wallMs: performance.now() - t0 };
+      } catch {
+        return;
+      }
+      refreshControls();
+      refreshResults();
+    };
+    try {
+      const solved = await job.promise;
+      if (id !== runId) return;
+      if (bgJob === job) bgJob = null;
+      controller = null;
+      const full = contiguous(solved);
+      cache = { key, solved: full };
+      const s = settings(Math.max(DEALS_DEFAULT, full.deals.length), true);
+      const prep = prepare(p, s);
+      const res = analyseSolved(p, s, prep, full);
+      run = { status: job.controller.signal.aborted ? "cancelled" : "done", targetDeals: DEALS_DEFAULT, wallMs: performance.now() - t0, analysis: res, solved: full, conflicts: [] };
+      maybeRecord();
+      if (run.status === "done") startPrefetchNext();
+    } catch (e) {
+      if (id !== runId) return;
+      if (bgJob === job) bgJob = null;
+      controller = null;
+      const message = e instanceof Error ? e.message : String(e);
+      if (job.controller.signal.aborted) run = idleRun();
+      else if (message.startsWith("no deals could be generated")) run = { status: "impossible", targetDeals: DEALS_DEFAULT, wallMs: performance.now() - t0, conflicts: derived.prep ? conflictsOf(derived.prep) : [] };
+      else run = { status: "error", targetDeals: DEALS_DEFAULT, wallMs: performance.now() - t0, message, conflicts: [] };
+    }
+    refreshControls();
+    refreshResults();
+  }
+
   async function start(p: LeadProblem, deals: number, previous?: PoolResult, adaptive = false): Promise<void> {
+    stopBg();
     stop();
     const id = runId;
     const ctl = new AbortController();
@@ -216,11 +445,14 @@ export function mountApp(root: HTMLElement): void {
         },
       });
       if (id !== runId) return;
+      controller = null;
       cache = { key, solved: contiguous(res.solved) };
       run = { status: ctl.signal.aborted ? "cancelled" : "done", targetDeals: deals, wallMs: performance.now() - t0, analysis: res, solved: res.solved, conflicts: [] };
       maybeRecord();
+      if (run.status === "done") startPrefetchNext();
     } catch (e) {
       if (id !== runId) return;
+      controller = null;
       const message = e instanceof Error ? e.message : String(e);
       if (ctl.signal.aborted) run = idleRun();
       else if (message.startsWith("no deals could be generated")) run = { status: "impossible", targetDeals: deals, wallMs: performance.now() - t0, conflicts: derived.prep ? conflictsOf(derived.prep) : [] };
@@ -233,6 +465,7 @@ export function mountApp(root: HTMLElement): void {
   function evaluate(forceNew = false): void {
     const p = problem();
     if (!p) {
+      stopBg();
       stop();
       run = idleRun();
     } else if (!forceNew && cache?.key === dealKey()) {
@@ -242,6 +475,20 @@ export function mountApp(root: HTMLElement): void {
       const prep = prepare(p, settings(cache.solved.deals.length, true));
       if (state.wDD === null && !state.defeatOnly && cache.solved.deals.length < defaultRulebook().config.adaptive.cap && needsMoreDeals([{ p, prep }], cache.solved, defaultRulebook())) {
         void start(p, cache.solved.deals.length, cache.solved, true);
+        return;
+      }
+      if (!bgJob) startPrefetchNext();
+    } else if (!forceNew && bgJob && bgJob.key === dealKey()) {
+      clearBgTimer();
+      const job = bgJob;
+      if (job.done) {
+        bgJob = null;
+        cache = { key: job.key, solved: job.done };
+        rerate(p);
+        maybeRecord();
+        startPrefetchNext();
+      } else {
+        void adoptBg(job, p);
         return;
       }
     } else {
@@ -257,17 +504,30 @@ export function mountApp(root: HTMLElement): void {
     const a = run.analysis;
     const c = derived.check.contract;
     if (run.status !== "done" || state.recorded || !a || !c || !state.firstPick || state.userCard !== state.firstPick) return;
-    stats = record(stats, familyOf(c), a.rate.ratingPct, isBestLead(a, state.firstPick));
+    const overcall = c && derived.check.leader ? partnerOvercalled({ auction: state.auction, dealer: state.dealer, leader: derived.check.leader }) : false;
+    const dateKey = localDateKey();
+    stats = record(stats, familyOf(c), a.rate.ratingPct, isBestLead(a, state.firstPick), {
+      overcall,
+      dateKey,
+      daily: state.isDaily ? { seed: state.seed, card: state.firstPick } : undefined,
+    });
     saveStats(stats);
     state.recorded = true;
     refreshProgress();
+    refreshDailyBtn();
   }
 
   // ---- state changes ------------------------------------------------------------------------------------------------
 
   /** Anything that changes the problem itself: the old lead and result no longer apply. */
-  function problemChanged(): void {
+  function problemChanged(keepBg = false): void {
+    if (!keepBg) stopBg();
     stop();
+    if (shareTimer !== null) {
+      clearTimeout(shareTimer);
+      shareTimer = null;
+    }
+    state.shareCopied = false;
     state.disciplinedTouched = false;
     state.userCard = null;
     state.firstPick = null;
@@ -275,8 +535,11 @@ export function mountApp(root: HTMLElement): void {
     run = idleRun();
     recompute();
     refreshInput();
+    refreshDailyBtn();
+    refreshThemeBar();
     refreshControls();
     refreshResults();
+    if (!keepBg) scheduleWarmup();
   }
 
   /** A hand-made problem has no seed to share. */
@@ -287,6 +550,8 @@ export function mountApp(root: HTMLElement): void {
   function setHand(cards: Card[], fromInput: boolean): void {
     state.hand = cards;
     state.random = null;
+    state.isDaily = false;
+    state.fromShare = false;
     clearHash();
     if (!fromInput) handInput.value = formatHand(cards);
     problemChanged();
@@ -295,38 +560,97 @@ export function mountApp(root: HTMLElement): void {
   function setAuction(calls: Call[], fromInput: boolean): void {
     state.auction = calls;
     state.random = null;
+    state.isDaily = false;
+    state.fromShare = false;
     clearHash();
     if (!fromInput) auctionInput.value = formatAuction(calls);
     problemChanged();
   }
 
-  /** `tries` > 1 moves on to the next seeds when one gives no usable problem (the explicit "use this seed" path tries one). */
-  function loadRandom(first: number, tries = 1): void {
-    let seed = first;
-    let p = generateProblem(seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
-    for (let i = 1; !p && i < tries; i++) p = generateProblem(++seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
-    state.seed = seed;
-    seedInput.value = String(seed);
-    state.randomFailed = p === null;
-    if (p) {
-      state.random = p;
-      state.hand = p.hand;
-      state.auction = p.auction;
-      state.dealer = p.dealer;
-      state.vul = p.vul;
-      handInput.value = formatHand(p.hand);
-      auctionInput.value = formatAuction(p.auction);
-      dealerSelect.value = p.dealer;
-      vulSelect.value = p.vul;
-      history.replaceState(null, "", `#s=${seed}`);
-    }
-    problemChanged();
+  function applyProblem(p: RandomProblem, hashTheme?: Theme, keepBg = false): void {
+    state.seed = p.seed;
+    seedInput.value = String(p.seed);
+    state.randomFailed = false;
+    state.random = p;
+    state.hand = p.hand;
+    state.auction = p.auction;
+    state.dealer = p.dealer;
+    state.vul = p.vul;
+    handInput.value = formatHand(p.hand);
+    auctionInput.value = formatAuction(p.auction);
+    dealerSelect.value = p.dealer;
+    vulSelect.value = p.vul;
+    history.replaceState(null, "", formatProblemHash({ seed: p.seed, theme: hashTheme }));
+    problemChanged(keepBg);
   }
 
-  /** Item 2: straight on to a fresh random problem, scrolled back to the top of the quiz. */
-  function nextProblem(): void {
-    loadRandom(randomSeed(), SEED_TRIES);
-    slot.headline.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  /** `tries` > 1 moves on to the next seeds when one gives no usable problem (the explicit "use this seed" path tries one). */
+  function loadRandom(first: number, tries = 1, opts: { theme?: Theme; isDaily?: boolean; fromShare?: boolean } = {}): void {
+    const theme = opts.theme ?? "all";
+    const p =
+      theme === "slam"
+        ? generateSlamProblem(first, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM)
+        : (() => {
+            let seed = first;
+            let found = generateProblem(seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
+            for (let i = 1; !found && i < tries; i++) found = generateProblem(++seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
+            return found;
+          })();
+    state.isDaily = Boolean(opts.isDaily);
+    state.fromShare = Boolean(opts.fromShare);
+    if (!p) {
+      state.seed = first;
+      seedInput.value = String(first);
+      state.randomFailed = true;
+      problemChanged();
+      return;
+    }
+    applyProblem(p, theme === "slam" ? "slam" : "all");
+  }
+
+  function loadDaily(shouldScroll = true): void {
+    const today = localDateKey();
+    state.dailyDate = today;
+    state.theme = "all";
+    loadRandom(todaySeed(today), SEED_TRIES, { theme: "all", isDaily: true, fromShare: false });
+    if (shouldScroll) scrollToTop();
+  }
+
+  function loadThemed(theme: Theme, shouldScroll = true): void {
+    state.theme = theme;
+    state.isDaily = false;
+    state.fromShare = false;
+    const p = generateThemedProblem(theme, randomSeed(), PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
+    if (!p) {
+      state.randomFailed = true;
+      problemChanged();
+      return;
+    }
+    applyProblem(p, theme === "slam" ? "slam" : "all");
+    if (shouldScroll) scrollToTop();
+  }
+
+  /** Item 2: straight on to a fresh random problem (consuming a prefetched next problem if ready), scrolled back to the top. */
+  function nextProblem(shouldScroll = true): void {
+    state.isDaily = false;
+    state.fromShare = false;
+    if (bgJob && bgJob.kind === "next" && bgJob.theme === state.theme && bgJob.scoring === state.scoring && !state.defeatOnly) {
+      const job = bgJob;
+      if (job.done) {
+        bgJob = null;
+        cache = { key: job.key, solved: job.done };
+        applyProblem(job.problem, state.theme === "slam" ? "slam" : "all", true);
+        if (shouldScroll) scrollToTop();
+        return;
+      }
+      job.kind = "current";
+      applyProblem(job.problem, state.theme === "slam" ? "slam" : "all", true);
+      if (shouldScroll) scrollToTop();
+      return;
+    }
+    if (state.theme === "all") loadRandom(randomSeed(), SEED_TRIES);
+    else loadThemed(state.theme, false);
+    if (shouldScroll) scrollToTop();
   }
 
   function pickLead(card: Card): void {
@@ -339,6 +663,40 @@ export function mountApp(root: HTMLElement): void {
       const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
       requestAnimationFrame(() => slot.results.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
     }
+  }
+
+  async function shareResult(): Promise<void> {
+    const a = run.analysis;
+    const c = derived.check.contract;
+    if (!a || !c || !state.userCard) return;
+    const hashTheme = state.theme === "slam" || c.level >= 6 ? "slam" : "all";
+    const url = `${location.origin}${location.pathname}${formatProblemHash({ seed: state.seed, theme: hashTheme, fromShare: true })}`;
+    const cardLabel = `${SUIT_SYMBOL[state.userCard[1] as Suit]}${rankText(state.userCard[0] as never)}`;
+    const contractLabel = contractText(c);
+    const text = state.isDaily
+      ? t("share.textDaily", { date: formatDailyLabel(state.dailyDate, getLang()), rating: a.rate.ratingPct, card: cardLabel, contract: contractLabel, url })
+      : t("share.textRegular", { rating: a.rate.ratingPct, card: cardLabel, contract: contractLabel, url });
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: t("app.title"), text, url });
+        return;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    state.shareCopied = true;
+    refreshResults();
+    if (shareTimer !== null) clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => {
+      shareTimer = null;
+      state.shareCopied = false;
+      refreshResults();
+    }, 2500);
   }
 
   // ---- views --------------------------------------------------------------------------------------------------------
@@ -376,7 +734,7 @@ export function mountApp(root: HTMLElement): void {
           "div",
           { testid: "random-info" },
           h("p", { class: "muted" }, t("input.randomInfo", { seed: r.seed, fallback: natural, calls: r.auction.length })),
-          h("details", {}, h("summary", {}, t("input.randomRules")), h("ol", { class: "rules-used" }, r.auction.map((call, i) => h("li", {}, `${callText(call)} — ${r.rules[i] ?? "·"}`)))),
+          h("details", {}, h("summary", {}, t("input.randomRules")), h("ol", { class: "rules-used" }, r.auction.map((call, i) => h("li", {}, r.rules[i] ? `${callText(call)} — ${r.rules[i]}` : callText(call))))),
         ),
       );
     }
@@ -387,41 +745,96 @@ export function mountApp(root: HTMLElement): void {
   function refreshHeadline(): void {
     const c = derived.check;
     const vulLabel = t(VULS.find(([v]) => v === state.vul)![1]);
-    slot.headline.replaceChildren(
+    const shareBanner = state.fromShare ? h("p", { class: "share-banner", testid: "share-banner" }, t("share.banner")) : null;
+    const dailyBadge = state.isDaily ? h("span", { class: "daily-badge", testid: "daily-badge" }, t("daily.badge", { date: formatDailyLabel(state.dailyDate, getLang()) })) : null;
+    const kids: Node[] = [];
+    if (shareBanner) kids.push(shareBanner);
+    kids.push(
       c.contract && c.leader
         ? h("p", { class: "headline", testid: "contract-line" }, suited(t("quiz.headline", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })))
         : h("p", { class: "headline muted" }, t("input.noContract")),
-      h("p", { class: "muted meta" }, t("quiz.meta", { dealer: seatName(state.dealer), vul: vulLabel, scoring: state.scoring === "IMP" ? t("unit.imp") : t("unit.mp") }), state.random ? "" : ` · ${t("quiz.custom")}`),
+      h("p", { class: "muted meta" }, dailyBadge, t("quiz.meta", { dealer: seatName(state.dealer), vul: vulLabel, scoring: state.scoring === "IMP" ? t("unit.imp") : t("unit.mp") }), state.random ? "" : ` · ${t("quiz.custom")}`),
       auctionTable(),
+    );
+    slot.headline.replaceChildren(...kids);
+  }
+
+  function refreshDailyBtn(): void {
+    if (!dailyBtn) return;
+    const today = localDateKey();
+    const done = stats.daily?.date === today;
+    dailyBtn.textContent = done ? t("daily.btnDone", { avg: stats.daily!.rating }) : t("daily.btn");
+    dailyBtn.classList.toggle("on", state.isDaily);
+    dailyBtn.setAttribute("aria-pressed", String(state.isDaily));
+  }
+
+  function refreshThemeBar(): void {
+    if (!slot.themes) return;
+    slot.themes.replaceChildren(
+      ...THEMES.map((th) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: `theme-pill ${state.theme === th && !state.isDaily ? "on" : ""}`,
+            testid: `theme-${th}`,
+            "aria-pressed": String(state.theme === th && !state.isDaily),
+            onclick: () => loadThemed(th),
+          },
+          t(`theme.${th}`),
+        ),
+      ),
     );
   }
 
   /** Item 3: what the learner has played so far in this browser. */
   function refreshProgress(): void {
     const avg = stats.played ? Math.round(stats.sum / stats.played) : 0;
+    const today = localDateKey();
+    const dailyDone = stats.daily?.date === today;
     slot.chip.textContent = stats.played ? t("progress.summary", { played: stats.played, avg, best: stats.best }) : "";
+    const dailyLine = dailyDone
+      ? h("p", { class: "muted", testid: "progress-daily" }, t("daily.progressDone", { avg: stats.daily!.rating }))
+      : h("p", { testid: "progress-daily" }, h("button", { type: "button", class: "link", testid: "progress-daily-btn", onclick: () => loadDaily() }, t("daily.progressPlay")));
+    const streakLine = stats.streak > 0 ? h("p", { class: "streak-line", testid: "progress-streak" }, t("progress.streak", { days: stats.streak, best: stats.bestStreak })) : null;
     if (stats.played === 0) {
-      slot.progress.replaceChildren(h("p", { class: "muted" }, t("progress.empty")));
+      slot.progress.replaceChildren(dailyLine, h("p", { class: "muted" }, t("progress.empty")));
       return;
     }
     const recentAvg = Math.round(stats.recent.reduce((n, x) => n + x, 0) / Math.max(1, stats.recent.length));
     const weak = weakest(stats);
+    const barRows = [
+      ...FAMILIES.filter((f) => stats.byFamily[f].n > 0).map((f) => {
+        const a = average(stats.byFamily[f])!;
+        return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, `${a}%`));
+      }),
+      ...(stats.overcall.n > 0
+        ? [
+            (() => {
+              const a = average(stats.overcall)!;
+              return h("li", {}, h("span", { class: "fam-label" }, `${t("progress.overcall")} (${stats.overcall.n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, `${a}%`));
+            })(),
+          ]
+        : []),
+    ];
     slot.progress.replaceChildren(
       h(
         "div",
         {},
         h("p", { testid: "progress-summary" }, t("progress.summary", { played: stats.played, avg, best: stats.best })),
+        streakLine,
+        dailyLine,
         stats.recent.length >= 3 ? h("p", { class: "muted" }, t("progress.recent", { n: stats.recent.length, avg: recentAvg })) : null,
-        h(
-          "ul",
-          { class: "families" },
-          FAMILIES.filter((f) => stats.byFamily[f].n > 0).map((f) => {
-            const a = average(stats.byFamily[f])!;
-            return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, `${a}%`));
-          }),
-        ),
-        weak ? h("p", { class: "notice", testid: "progress-weakest" }, t("progress.weakest", { family: t(`progress.family.${weak}`) })) : null,
-        h("button", { type: "button", class: "link", testid: "progress-reset", onclick: () => { stats = emptyStats(); saveStats(stats); refreshProgress(); } }, t("progress.reset")),
+        h("ul", { class: "families" }, barRows),
+        weak
+          ? h(
+              "div",
+              { class: "notice weakest-row", testid: "progress-weakest" },
+              h("span", {}, t("progress.weakest", { family: t(`progress.family.${weak}`) })),
+              h("button", { type: "button", class: "link", testid: "practice-weakest-btn", onclick: () => loadThemed(weak) }, t("progress.practiceWeakest", { family: t(`progress.family.${weak}`) })),
+            )
+          : null,
+        h("button", { type: "button", class: "link", testid: "progress-reset", onclick: () => { stats = emptyStats(); saveStats(stats); refreshProgress(); refreshDailyBtn(); } }, t("progress.reset")),
       ),
     );
   }
@@ -499,7 +912,19 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function refreshResults(): void {
-    slot.results.replaceChildren(state.userCard && run.status !== "idle" ? renderResults({ run, userCard: state.userCard, scoring: state.scoring, defeatOnly: state.defeatOnly, onNext: nextProblem }) : "");
+    slot.results.replaceChildren(
+      state.userCard && run.status !== "idle"
+        ? renderResults({
+            run,
+            userCard: state.userCard,
+            scoring: state.scoring,
+            defeatOnly: state.defeatOnly,
+            onNext: () => nextProblem(),
+            onShare: () => { void shareResult(); },
+            shareCopied: state.shareCopied,
+          })
+        : "",
+    );
   }
 
   function refreshControls(): void {
@@ -511,7 +936,15 @@ export function mountApp(root: HTMLElement): void {
     discNote.textContent = !derived.slam ? t("run.disciplinedSlamOnly") : derived.autoAk ? t("run.disciplinedAuto") : "";
     const dd = state.wDD ?? derived.defaultDD;
     slider.value = String(Math.round(dd * 100));
-    sliderValue.textContent = t("run.weightsValue", { dd: Math.round(dd * 100), rules: 100 - Math.round(dd * 100) });
+    if (state.wDD === null) {
+      sliderValue.textContent = t("run.weightsDefaultLabel");
+      sliderRow?.classList.add("is-default");
+      if (resetWBtn) resetWBtn.style.display = "none";
+    } else {
+      sliderValue.textContent = t("run.weightsValue", { dd: Math.round(dd * 100), rules: 100 - Math.round(dd * 100) });
+      sliderRow?.classList.remove("is-default");
+      if (resetWBtn) resetWBtn.style.display = "";
+    }
     sliderNote.textContent = state.wDD === null ? t("run.weightsNew") : derived.weightsContext ? t("run.weightsContext", { context: derived.weightsContext }) : "";
     const done = run.solved?.deals.length ?? 0;
     progress.textContent = running ? t("run.progress", { done, total: Math.max(run.targetDeals, done) }) : "";
@@ -566,8 +999,8 @@ export function mountApp(root: HTMLElement): void {
     handInput.value = formatHand(state.hand);
     auctionInput = h("input", { type: "text", class: "text", testid: "auction-input", spellcheck: "false", autocomplete: "off", placeholder: t("input.auctionHint"), oninput: () => setAuction(parseAuctionText(auctionInput.value).value, true) });
     auctionInput.value = formatAuction(state.auction);
-    dealerSelect = select(SEATS.map((s) => [s, seatName(s)] as [Seat, string]), state.dealer, "dealer-select", (v) => { state.dealer = v; state.random = null; problemChanged(); });
-    vulSelect = select(VULS.map(([v, k]) => [v, t(k)] as [Vul, string]), state.vul, "vul-select", (v) => { state.vul = v; state.random = null; problemChanged(); });
+    dealerSelect = select(SEATS.map((s) => [s, seatName(s)] as [Seat, string]), state.dealer, "dealer-select", (v) => { state.dealer = v; state.random = null; state.isDaily = false; state.fromShare = false; problemChanged(); });
+    vulSelect = select(VULS.map(([v, k]) => [v, t(k)] as [Vul, string]), state.vul, "vul-select", (v) => { state.vul = v; state.random = null; state.isDaily = false; state.fromShare = false; problemChanged(); });
     scoringSelect = select<Scoring>([["IMP", t("IMP")], ["MP", t("matchpoint")]], state.scoring, "scoring-select", (v) => { state.scoring = v; recompute(); refreshHeadline(); refreshControls(); evaluate(); });
     seedInput = h("input", { type: "number", min: "0", step: "1", class: "text seed", testid: "seed-input", onchange: () => {
       const n = Math.floor(Number(seedInput.value));
@@ -587,17 +1020,30 @@ export function mountApp(root: HTMLElement): void {
     rerunBtn = h("button", { type: "button", testid: "rerun-btn", onclick: () => evaluate(true) }, t("run.rerun"));
     refineBtn = h("button", { type: "button", class: "primary", testid: "refine-btn", onclick: () => { const p = problem(); if (p) void start(p, DEALS_REFINED, cache?.key === dealKey() ? cache.solved : undefined); } }, t("run.refine", { n: DEALS_REFINED }));
     cancelBtn = h("button", { type: "button", testid: "cancel-btn", onclick: () => { controller?.abort(); } }, t("run.cancel"));
-    const resetW = h("button", { type: "button", class: "link", testid: "weights-reset", onclick: () => { state.wDD = null; refreshControls(); evaluate(); } }, t("run.weightsReset"));
+    resetWBtn = h("button", { type: "button", class: "link", testid: "weights-reset", onclick: () => { state.wDD = null; refreshControls(); evaluate(); } }, t("run.weightsReset"));
+    dailyBtn = h("button", { type: "button", class: "daily-btn", testid: "daily-btn", onclick: () => loadDaily() }, t("daily.btn"));
+    sliderRow = h("div", { class: "row slider-row" }, h("label", { class: "field grow" }, h("span", { class: "field-label" }, t("run.weights")), slider), sliderValue, resetWBtn);
 
     // Items 1, 8, 9: the quiz comes first (and first on phones); making a problem and the engine settings fold away beside it.
     const quiz = h(
       "section",
       { class: "panel quiz" },
-      h("div", { class: "quiz-top" }, h("h2", {}, t("input.title")), container("chip", "div", "muted chip"), h("button", { type: "button", class: "primary", testid: "random-btn", onclick: nextProblem }, t("quiz.new"))),
+      h(
+        "div",
+        { class: "quiz-top" },
+        h("h2", {}, t("input.title")),
+        container("chip", "div", "muted chip"),
+        h("div", { class: "quiz-actions" }, dailyBtn, h("button", { type: "button", class: "primary", testid: "random-btn", onclick: () => nextProblem() }, t("quiz.new"))),
+      ),
+      container("themes", "div", "theme-bar"),
       container("headline", "div", "felt"),
       container("hand", "div", "hand-panel"),
       h("div", { class: "row run-row" }, rerunBtn, refineBtn, cancelBtn, progress),
     );
+    slot.themes.setAttribute("role", "group");
+    slot.themes.setAttribute("aria-label", t("theme.label"));
+    slot.themes.setAttribute("data-testid", "theme-bar");
+
     const editor = h(
       "details",
       { class: "panel editor", testid: "editor" },
@@ -618,7 +1064,7 @@ export function mountApp(root: HTMLElement): void {
       h("summary", { testid: "settings-toggle" }, t("settings.title")),
       field(t("input.scoring"), scoringSelect),
       h("div", { class: "row" }, h("label", { class: "check" }, defeatBox, t("run.defeatOnly")), h("label", { class: "check" }, discBox, t("run.disciplined")), discNote),
-      h("div", { class: "row slider-row" }, h("label", { class: "field grow" }, h("span", { class: "field-label" }, t("run.weights")), slider), sliderValue, resetW),
+      sliderRow,
       h("p", {}, sliderNote),
     );
     const progressPanel = h("section", { class: "panel progress-panel", testid: "progress-panel" }, h("h2", {}, t("progress.title")), container("progress"));
@@ -637,6 +1083,8 @@ export function mountApp(root: HTMLElement): void {
       clubFooter(),
     );
     refreshProgress();
+    refreshDailyBtn();
+    refreshThemeBar();
     recompute();
     refreshInput();
     refreshControls();
@@ -645,9 +1093,19 @@ export function mountApp(root: HTMLElement): void {
 
   loadLang();
   build();
-  const shared = HASH_RE.exec(location.hash);
-  if (shared) loadRandom(Number(shared[1]), SEED_TRIES);
-  else nextProblem();
+  const shared = parseProblemHash(location.hash);
+  if (shared) {
+    const today = localDateKey();
+    state.dailyDate = today;
+    state.theme = shared.theme === "slam" ? "slam" : "all";
+    const isDaily = shared.theme !== "slam" && shared.seed === todaySeed(today);
+    loadRandom(shared.seed, SEED_TRIES, { theme: state.theme, isDaily, fromShare: shared.fromShare });
+  } else {
+    const today = localDateKey();
+    state.dailyDate = today;
+    if (stats.daily?.date !== today) loadDaily(false);
+    else nextProblem(false);
+  }
   // Item 2: N for the next problem, unless the learner is typing.
   document.addEventListener("keydown", (e) => {
     const tag = (e.target as HTMLElement | null)?.tagName;

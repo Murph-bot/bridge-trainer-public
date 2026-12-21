@@ -132,7 +132,7 @@
   "explain.verdict.noiseBehind": { "en": "{card} is within sampling noise of {best}, which the lead rules {rules} prefer.", "el": "Το {card} είναι εντός στατιστικού σφάλματος από το {best}, το οποίο προτιμούν οι κανόνες εξόδου {rules}." },
   "explain.verdict.noiseTie": { "en": "{card} is within sampling noise of {best}; no lead rule separates them, so the double-dummy order puts {best} first.", "el": "Το {card} είναι εντός στατιστικού σφάλματος από το {best}· κανένας κανόνας εξόδου δεν τα ξεχωρίζει, οπότε η σειρά του διπλού ανοιχτού βάζει πρώτο το {best}." },
   "explain.defeat": { "en": "{card} beats the contract on {pDefPct}% of {n} deals and takes {eDef} defence tricks on average.", "el": "Το {card} ρίχνει το συμβόλαιο στο {pDefPct}% των {n} διανομών και παίρνει κατά μέσο όρο {eDef} λεβέ στην άμυνα." },
-  "explain.best": { "en": "Best lead {card}: beats the contract on {pDefPct}% of deals, {eDef} tricks on average; {card} loses {loss} per deal ({unit}).", "el": "Καλύτερη έξοδος {card}: ρίχνει το συμβόλαιο στο {pDefPct}% των διανομών, {eDef} λεβέ κατά μέσο όρο· το {card} χάνει {loss} ανά διανομή ({unit})." },
+  "explain.best": { "en": "Best lead {card}: beats the contract on {pDefPct}% of deals, {eDef} tricks on average; {user} loses {loss} per deal ({unit}).", "el": "Καλύτερη έξοδος {card}: ρίχνει το συμβόλαιο στο {pDefPct}% των διανομών, {eDef} λεβέ κατά μέσο όρο· το {user} χάνει {loss} ανά διανομή ({unit})." },
   "explain.card.wrongCard": { "en": "Right suit, wrong card per your agreements: {agreed} is the agreed card ({source} table), not {card}.", "el": "Σωστό χρώμα, λάθος φύλλο σύμφωνα με τις συμφωνίες σας: συμφωνημένο είναι το {agreed} (πίνακας {source}), όχι το {card}." },
   "explain.signal.ntAce": { "en": "Against notrump the ace asks partner to unblock (play an honour) or give count.", "el": "Εναντίον Χωρίς Ατού ο άσος ζητά από τον συμπαίκτη ξεμπλοκάρισμα (να ρίξει ονέρ) ή μέτρημα." },
   "explain.signal.ntKing": { "en": "Against notrump the king asks partner for attitude (encouraging or discouraging).", "el": "Εναντίον Χωρίς Ατού ο ρήγας ζητά από τον συμπαίκτη ενθάρρυνση ή απογοήτευση." },
@@ -204,5 +204,49 @@
   "res.source.page": { "en": "{book}, p. {page}", "el": "{book}, σελ. {page}" },
 
   "about.method": { "en": "Method: for each problem the app deals the hidden cards many times so that they fit the auction, solves every deal exactly with DDS (the double-dummy solver used across bridge software) and ranks the leads by their average result. Lead rules from published books only settle near-ties.", "el": "Μέθοδος: για κάθε πρόβλημα η εφαρμογή μοιράζει πολλές φορές τα κρυφά φύλλα ώστε να ταιριάζουν στις αγορές, λύνει κάθε διανομή με ακρίβεια με το DDS (τον επιλυτή διπλού ανοιχτού που χρησιμοποιεί το λογισμικό μπριτζ) και κατατάσσει τις εξόδους με βάση το μέσο αποτέλεσμά τους. Οι κανόνες εξόδου από δημοσιευμένα βιβλία ξεκαθαρίζουν μόνο τις οριακές περιπτώσεις." },
-  "about.validation": { "en": "Checked against 771 opening-lead problems from published simulation studies (5,000 double-dummy deals each): on the 360 problems kept out of tuning, the app's double-dummy ranking picked the published best lead 79% of the time at IMPs, and had it in its top three 94% of the time.", "el": "Ελέγχθηκε σε 771 προβλήματα αρχικής εξόδου από δημοσιευμένες μελέτες προσομοίωσης (5.000 διανομές διπλού ανοιχτού το καθένα): στα 360 προβλήματα που κρατήθηκαν εκτός ρύθμισης, η κατάταξη διπλού ανοιχτού της εφαρμογής βρήκε τη δημοσιευμένη καλύτερη έξοδο στο 79% στα IMP και την είχε στις τρεις πρώτες στο 94%." }
+  "about.validation": { "en": "Checked against 771 opening-lead problems from published simulation studies (5,000 double-dummy deals each): on the 360 problems kept out of tuning, the app's double-dummy ranking picked the published best lead 79% of the time at IMPs, and had it in its top three 94% of the time.", "el": "Ελέγχθηκε σε 771 προβλήματα αρχικής εξόδου από δημοσιευμένες μελέτες προσομοίωσης (5.000 διανομές διπλού ανοιχτού το καθένα): στα 360 προβλήματα που κρατήθηκαν εκτός ρύθμισης, η κατάταξη διπλού ανοιχτού της εφαρμογής βρήκε τη δημοσιευμένη καλύτερη έξοδο στο 79% στα IMP και την είχε στις τρεις πρώτες στο 94%." },
+
+  "run.weightsDefaultLabel": { "en": "Tie-break (default)", "el": "Ισοπαλίες (προεπιλογή)" },
+
+  "res.principle": { "en": "Principle to remember", "el": "Αρχή που αξίζει να θυμάστε" },
+  "res.principleFallbackNote": { "en": "No specific book rule matched this hand and auction, so here is the main principle behind the lead:", "el": "Κανένας ειδικός κανόνας βιβλίου δεν ταίριαξε σε αυτό το χέρι και τις αγορές· ιδού η βασική αρχή πίσω από την έξοδο:" },
+
+  "principle.avoidSingletonK": { "en": "Against a suit contract, a singleton king ({card}) is rarely a good lead — it often gives up a king declarer would have had to lose.", "el": "Εναντίον συμβολαίου με ατού, ένας ρήγας σινγκλετόν ({card}) σπάνια είναι καλή έξοδος — συχνά χαρίζει ένα ρήγα που ο εκτελεστής θα έχανε." },
+  "principle.avoidUnsupportedA": { "en": "Against a suit contract, leading an unsupported ace ({card}) tends to set up declarer's king and waste your winner.", "el": "Εναντίον συμβολαίου με ατού, η έξοδος από άσο χωρίς υποστήριξη ({card}) συχνά φτιάχνει τον ρήγα του εκτελεστή και σπαταλά τη λεβέ σας." },
+  "principle.avoidShortTrump": { "en": "Leading from a short trump holding ({card}) often picks up partner's honour or solves declarer's trump guess.", "el": "Η έξοδος από κοντό ατού ({card}) συχνά πιάνει το ονέρ του συμπαίκτη ή λύνει το μάντεμα του εκτελεστή στα ατού." },
+  "principle.avoidDeclarersSuit": { "en": "Avoid leading declarer's suit ({card}) unless you have a special reason; {best} looks elsewhere.", "el": "Αποφύγετε την έξοδο στο χρώμα του εκτελεστή ({card}) χωρίς ειδικό λόγο· το {best} κοιτάζει αλλού." },
+  "principle.partnerSuit": { "en": "Lead partner's suit ({card}) — it backs up the suit your side bid and helps partner win or establish tricks.", "el": "Βγείτε στο χρώμα του συμπαίκτη ({card}) — στηρίζει το χρώμα που δήλωσε η πλευρά σας και βοηθά να κερδίσετε ή να φτιάξετε λεβέ." },
+  "principle.trumpLead": { "en": "A trump lead ({card}) cuts down declarer's ruffing power when the auction calls for passive defence.", "el": "Μια έξοδος σε ατού ({card}) περιορίζει τα τσακίσματα του εκτελεστή όταν οι αγορές ζητούν παθητική άμυνα." },
+  "principle.sequence": { "en": "Lead from touching honours ({card}) — it is safe and builds tricks without giving one away.", "el": "Βγείτε από διαδοχικά ονέρ ({card}) — είναι ασφαλής έξοδος και φτιάχνει λεβέ χωρίς να χαρίζει." },
+  "principle.singleton": { "en": "Against a suit contract, a side-suit singleton ({card}) looks for a ruff before declarer draws trumps.", "el": "Εναντίον συμβολαίου με ατού, ένα σινγκλετόν σε πλαϊνό χρώμα ({card}) ψάχνει τσάκισμα πριν ο εκτελεστής τραβήξει ατού." },
+  "principle.doubleton": { "en": "A small doubleton ({card}) is a standard attacking lead against a suit contract when you hope for a ruff.", "el": "Ένα μικρό ντουμπλετόν ({card}) είναι κλασική επιθετική έξοδος εναντίον συμβολαίου με ατού όταν ελπίζετε σε τσάκισμα." },
+  "principle.ntLongSuit": { "en": "Against notrump, attacking with your longest suit ({card}) races to establish winners before declarer.", "el": "Εναντίον Χωρίς Ατού, η επίθεση από το μακρύτερο χρώμα σας ({card}) στοχεύει να φτιάξει λεβέ πριν τον εκτελεστή." },
+  "principle.unbidSuit": { "en": "An unbid suit ({card}) is often the safest target when the opponents have covered the suits they bid.", "el": "Ένα χρώμα που δεν δηλώθηκε ({card}) είναι συχνά ο ασφαλέστερος στόχος όταν οι αντίπαλοι κάλυψαν τα χρώματα που δήλωσαν." },
+  "principle.slamPassive": { "en": "Against a slam, lead passively ({card}) so you do not hand declarer the twelfth trick on opening lead.", "el": "Εναντίον σλεμ, βγείτε παθητικά ({card}) ώστε να μη χαρίσετε στον εκτελεστή τη δωδέκατη λεβέ στην αρχική έξοδο." },
+  "principle.slamActive": { "en": "Against this slam, {card} tries to establish the setting trick before declarer discards losers.", "el": "Εναντίον αυτού του σλεμ, το {card} προσπαθεί να φτιάξει τη λεβέ πτώσης πριν ο εκτελεστής ξεφορτωθεί τα χαμένα φύλλα." },
+  "principle.passive": { "en": "A passive lead from small cards ({card}) avoids giving away a free trick when no aggressive lead stands out.", "el": "Μια παθητική έξοδος από μικρά φύλλα ({card}) αποφεύγει να χαρίσει λεβέ όταν δεν ξεχωρίζει κάποια επιθετική έξοδος." },
+  "principle.honourSuit": { "en": "Leading {card} gives your side the best balance of safety and developing tricks on this auction.", "el": "Η έξοδος με το {card} δίνει στην πλευρά σας την καλύτερη ισορροπία ασφάλειας και ανάπτυξης λεβέ σε αυτές τις αγορές." },
+
+  "theme.label": { "en": "Practice set", "el": "Θέμα εξάσκησης" },
+  "theme.all": { "en": "All", "el": "Όλα" },
+  "theme.NT": { "en": "Notrump", "el": "Χωρίς Ατού" },
+  "theme.suit": { "en": "Suit", "el": "Με ατού" },
+  "theme.slam": { "en": "Slams", "el": "Σλεμ" },
+  "theme.overcall": { "en": "Partner overcalls", "el": "Παρεμβολές συμπαίκτη" },
+
+  "daily.btn": { "en": "Daily", "el": "Ημερήσιο" },
+  "daily.btnDone": { "en": "Daily ✓ {avg}%", "el": "Ημερήσιο ✓ {avg}%" },
+  "daily.badge": { "en": "Daily · {date}", "el": "Ημερήσιο · {date}" },
+  "daily.progressDone": { "en": "Today's daily: {avg}%", "el": "Ημερήσιο ημέρας: {avg}%" },
+  "daily.progressPlay": { "en": "Play today's daily", "el": "Παίξτε το ημερήσιο" },
+
+  "progress.overcall": { "en": "Partner overcalls", "el": "Παρεμβολές συμπαίκτη" },
+  "progress.streak": { "en": "Streak: {days} d (best {best})", "el": "Σερί: {days} ημ. (καλύτερο {best})" },
+  "progress.practiceWeakest": { "en": "Practise {family}", "el": "Εξάσκηση: {family}" },
+
+  "share.btn": { "en": "Share", "el": "Κοινοποίηση" },
+  "share.copied": { "en": "Copied!", "el": "Αντιγράφηκε!" },
+  "share.banner": { "en": "Shared by OAMH · Try this opening-lead problem", "el": "Κοινοποιήθηκε από τον ΟΑΜΗ · Δοκιμάστε αυτή την έξοδο" },
+  "share.textDaily": { "en": "Bridge Matey daily ({date}): {rating}% leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey ημερήσιο ({date}): {rating}% με έξοδο {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
+  "share.textRegular": { "en": "Bridge Matey: {rating}% leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey: {rating}% με έξοδο {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" }
 }

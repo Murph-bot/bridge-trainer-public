@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import glossaryRaw from "../../data/i18n-glossary.json";
 import { EXPLAIN_KEYS } from "../lead/explain.ts";
+import { PRINCIPLE_KEYS } from "../lead/principle.ts";
 import { EXPLAIN_EN } from "../lead/messages.ts";
 import appRaw from "./app-strings.json";
 import { buildTable, DEV_MARK, resolve, RULE_TEXT_EL, TABLE } from "./i18n.ts";
@@ -32,12 +33,13 @@ const FAMILIES: string[] = [
   ...["supports", "against", "other", "tip"].map((r) => `res.relation.${r}`),
   ...["simulation", "author_advice"].map((e) => `res.evidence.${e}`),
   ...["imp", "mp"].map((u) => `unit.${u}`),
+  ...["all", "NT", "suit", "slam", "overcall"].map((th) => `theme.${th}`),
   "vul.none", "vul.NS", "vul.EW", "vul.all", "IMP", "matchpoint", "pass", "double", "redouble", "strain.NT",
 ];
 
 describe("acceptance: T12 i18n", () => {
   it("every key used in src/ui resolves in Greek and English", () => {
-    const keys = [...usedKeys(), ...FAMILIES, ...EXPLAIN_KEYS];
+    const keys = [...usedKeys(), ...FAMILIES, ...EXPLAIN_KEYS, ...PRINCIPLE_KEYS];
     expect(keys.length).toBeGreaterThan(60);
     for (const k of keys) {
       const e = TABLE.get(k);
