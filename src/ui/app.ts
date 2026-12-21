@@ -27,6 +27,7 @@ import { parseAuctionText, parseHandText } from "./text.ts";
 const DEALS_DEFAULT = 200;
 const DEALS_REFINED = 1000;
 const POOL_SIZE = 4;
+const CLUB_INSTAGRAM = "https://www.instagram.com/oamh_bridge/";
 const VULS: [Vul, string][] = [["none", "vul.none"], ["NS", "vul.NS"], ["EW", "vul.EW"], ["both", "vul.all"]];
 
 interface State {
@@ -536,6 +537,25 @@ export function mountApp(root: HTMLElement): void {
     return el;
   }
 
+  function clubFooter(): HTMLElement {
+    const ig = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ig.setAttribute("viewBox", "0 0 24 24");
+    ig.setAttribute("aria-hidden", "true");
+    ig.setAttribute("class", "ig-icon");
+    ig.innerHTML = '<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/>';
+    return h(
+      "footer",
+      { class: "club-footer", testid: "club-footer" },
+      h(
+        "div",
+        { class: "club-card" },
+        h("a", { class: "club-logo", href: CLUB_INSTAGRAM, target: "_blank", rel: "noopener noreferrer", testid: "club-logo-link", title: t("footer.instagram") }, h("img", { src: "/oamh-logo.png", alt: `${t("footer.logoAlt")}: ${t("footer.instagram")}`, width: "174", height: "50", loading: "lazy", decoding: "async" })),
+        h("div", { class: "club-text" }, h("span", { class: "club-kicker" }, t("footer.endorsed")), h("strong", { class: "club-name" }, t("footer.club"))),
+        h("a", { class: "club-ig", href: CLUB_INSTAGRAM, target: "_blank", rel: "noopener noreferrer", testid: "club-instagram", "aria-label": t("footer.instagram"), title: t("footer.instagram") }, ig),
+      ),
+    );
+  }
+
   function build(): void {
     document.documentElement.lang = getLang();
     document.title = t("app.title");
@@ -614,6 +634,7 @@ export function mountApp(root: HTMLElement): void {
         h("p", { class: "muted subtitle" }, t("app.subtitle")),
       ),
       h("main", { class: "layout" }, main, side),
+      clubFooter(),
     );
     refreshProgress();
     recompute();
