@@ -89,6 +89,8 @@ try {
   const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
   ok(handTop < 900, `phone: the hand is near the top (${Math.round(handTop)}px)`);
   await page.screenshot({ path: `${OUT}/smoke-phone.png`, fullPage: true });
+  ok((await tid("club-instagram").getAttribute("href")) === "https://www.instagram.com/oamh_bridge/", "club footer links to Instagram");
+  ok(await page.locator(".club-logo img").evaluate((img) => img.complete && img.naturalWidth > 0), "club logo loads");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   ok(overflow <= 0, `phone: no sideways scrolling (${overflow}px)`);
   const lead2 = page.locator('[data-testid^="lead-"]:not([data-testid^="lead-row"]):not([data-testid="lead-hint"]):not([data-testid="lead-table"])').first();
