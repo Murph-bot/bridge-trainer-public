@@ -549,9 +549,9 @@ export function mountApp(root: HTMLElement): void {
       h(
         "div",
         { class: "club-card" },
-        h("div", { class: "club-logo" }, h("img", { src: "/oamh-logo.png", alt: t("footer.logoAlt"), width: "174", height: "50", loading: "lazy", decoding: "async" })),
+        h("a", { class: "club-logo", href: CLUB_INSTAGRAM, target: "_blank", rel: "noopener noreferrer", testid: "club-logo-link", title: t("footer.instagram") }, h("img", { src: "/oamh-logo.png", alt: `${t("footer.logoAlt")}: ${t("footer.instagram")}`, width: "174", height: "50", loading: "lazy", decoding: "async" })),
         h("div", { class: "club-text" }, h("span", { class: "club-kicker" }, t("footer.endorsed")), h("strong", { class: "club-name" }, t("footer.club"))),
-        h("a", { class: "club-ig", href: CLUB_INSTAGRAM, target: "_blank", rel: "noopener noreferrer", testid: "club-instagram" }, ig, h("span", {}, t("footer.instagram"))),
+        h("a", { class: "club-ig", href: CLUB_INSTAGRAM, target: "_blank", rel: "noopener noreferrer", testid: "club-instagram", "aria-label": t("footer.instagram"), title: t("footer.instagram") }, ig),
       ),
     );
   }
