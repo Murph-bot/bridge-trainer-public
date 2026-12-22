@@ -3,7 +3,7 @@ import { analyse as handInfo, satisfies } from "../engine/hand.ts";
 import { makeRng } from "../engine/dealer.ts";
 import type { Rng } from "../engine/dealer.ts";
 import { candidates, sideVulnerable } from "../engine/matcher.ts";
-import type { Call, Card, Deal, Rule, Seat, Suit, SystemFile, Vul } from "../engine/types.ts";
+import type { Call, Card, Deal, Rule, Seat, Strain, Suit, SystemFile, Vul } from "../engine/types.ts";
 import { RANKS, SEATS, SUITS } from "../engine/types.ts";
 import { checkAuction, legalCalls } from "./auction.ts";
 import { sortCards } from "./format.ts";
@@ -22,7 +22,7 @@ export interface RandomProblem {
 }
 
 const MAX_CALLS = 48;
-const MAX_ATTEMPTS = 600;
+const MAX_ATTEMPTS = 1000;
 
 function shuffledDeal(rng: Rng): Deal {
   const deck: Card[] = SUITS.flatMap((s) => RANKS.map((r) => (r + s) as Card));
@@ -80,10 +80,125 @@ export function runAuction(deal: Deal, dealer: Seat, vul: Vul, systems: Record<S
   return { auction, rules };
 }
 
+const ruleIndexCache = new WeakMap<SystemFile, Map<string, Rule>>();
+
+function ruleMap(sys: SystemFile): Map<string, Rule> {
+  let map = ruleIndexCache.get(sys);
+  if (!map) {
+    map = new Map(sys.rules.map((r) => [r.id, r]));
+    ruleIndexCache.set(sys, map);
+  }
+  return map;
+}
+
+const isGameContract = (level: number, strain: Strain): boolean =>
+  strain === "N" ? level >= 3 : strain === "H" || strain === "S" ? level >= 4 : level >= 5;
+
+/**
+ * Returns a short tag when a generated auction is unnatural because the bidding
+ * rulebook stopped early (forcing call passed out, unbounded pass with values at
+ * a rule gap, stopped below game in GF, or low doubled contract from a non-NF X),
+ * or null when the auction looks like real bridge.
+ */
+export function auctionFlaw(
+  deal: Deal,
+  dealer: Seat,
+  vul: Vul,
+  systems: Record<Seat, SystemFile>,
+  auction: readonly Call[],
+  rules: readonly (string | null)[],
+): string | null {
+  const { contract } = checkAuction(auction, dealer);
+  if (!contract) return "no-contract";
+  const inGame = isGameContract(contract.level, contract.strain);
+  const declSide = SEATS.indexOf(contract.declarer) % 2;
+  const gfSide: [boolean, boolean] = [false, false];
+  let declSideUnboundedPass = false;
+
+  for (let i = 0; i < auction.length; i++) {
+    const call = auction[i]!;
+    const seat = seatAfter(dealer, i);
+    const side = SEATS.indexOf(seat) % 2;
+    const rid = rules[i];
+    const r = rid ? ruleMap(systems[seat]).get(rid) : undefined;
+    if (r?.forcing === "GF") gfSide[side] = true;
+
+    if (call === "P" && i >= 2) {
+      const pSeat = seatAfter(dealer, i - 2);
+      const pRid = rules[i - 2];
+      const pRule = pRid ? ruleMap(systems[pSeat]).get(pRid) : undefined;
+      if (pRule && (pRule.forcing === "GF" || (pRule.forcing === "F1" && auction[i - 1] === "P"))) {
+        return "passed-forcing";
+      }
+    }
+
+    const unboundedPass = call === "P" && (!r || (!r.shows.hcp && r.forcing !== "F1" && r.forcing !== "GF"));
+    if (!unboundedPass) continue;
+
+    const info = handInfo(deal[seat]);
+    const prefix = auction.slice(0, i);
+    const passed = prefix.some((c, j) => (i - j) % 4 === 0 && c === "P");
+    const cands = candidates(systems[seat], { prefix, seatNo: (i % 4) + 1, passed, vul: sideVulnerable(vul, seat) });
+    const partnerBid = prefix.some((c, j) => (i - j) % 4 === 2 && c !== "P");
+    const selfBid = prefix.some((c, j) => (i - j) % 4 === 0 && c !== "P");
+    const oppBid = prefix.some((c, j) => (i - j) % 2 === 1 && c !== "P");
+    const lastBid = [...prefix].reverse().find((c) => c !== "P" && c !== "X" && c !== "XX");
+    const level = lastBid ? Number(lastBid[0]) : 0;
+    const maxLen = Math.max(...SUITS.map((s) => info.len[s]));
+
+    if (side === declSide && (partnerBid || selfBid)) declSideUnboundedPass = true;
+
+    if (partnerBid && !selfBid) {
+      if (cands.size === 0) {
+        if (info.hcp >= 7 || (info.hcp >= 6 && maxLen >= 5)) return "uncov-resp";
+      } else {
+        if (!oppBid && level === 1 && info.hcp >= 6) return "miss-resp";
+        if (oppBid && level <= 2 && info.hcp >= 9) return "miss-comp-resp";
+        if (oppBid && level === 3 && info.hcp >= 11) return "miss-comp-resp";
+        if (!oppBid && level === 2 && info.hcp >= 15) return "miss-w2-resp";
+      }
+    }
+
+    if (!partnerBid && !selfBid && oppBid) {
+      if (cands.size === 0) {
+        if (info.hcp >= 11 || (info.hcp >= 9 && level <= 2 && maxLen >= 5)) return "uncov-ov";
+      } else {
+        if (level === 1 && lastBid !== "1N" && info.hcp >= 15) return "miss-ov";
+      }
+    }
+
+    if (selfBid) {
+      if (cands.size === 0) {
+        if ((partnerBid && level <= 3 && info.hcp >= 10) || (!partnerBid && level <= 2 && info.hcp >= 15) || (level <= 3 && info.hcp >= 16) || info.hcp >= 18) {
+          return "uncov-rebid";
+        }
+      } else if (level <= 2 && info.hcp >= 16) {
+        return "miss-rebid";
+      }
+    }
+  }
+
+  if (gfSide[declSide] && !inGame) return "stopped-below-GF";
+
+  if (contract.doubled && contract.level <= 3) {
+    const lastX = auction.lastIndexOf("X");
+    const xSeat = seatAfter(dealer, lastX);
+    const xRule = lastX >= 0 && rules[lastX] ? ruleMap(systems[xSeat]).get(rules[lastX]!) : undefined;
+    if (!xRule || xRule.forcing !== "NF") return "low-doubled";
+  }
+
+  if (!inGame && declSideUnboundedPass) {
+    const declSideHcp = handInfo(deal[contract.declarer]).hcp + handInfo(deal[seatAfter(contract.declarer, 2)]).hcp;
+    if (declSideHcp >= 25) return "missed-game";
+  }
+
+  return null;
+}
+
 /**
  * Seeded random problem: deal, dealer and vulnerability from the seed, each seat bids by its system (the user's side by
- * `own`, the other by `opps`). Deals whose auction is passed out or is declared by the user's side are discarded, and
- * the table is transposed so West always leads (South declares). Same seed, same problem.
+ * `own`, the other by `opps`). Deals whose auction is passed out, is declared by the user's side, or hits a rulebook
+ * gap are discarded, and the table is transposed so West always leads (South declares). Same seed, same problem.
  */
 export function generateProblem(seed: number, own: SystemFile, opps: SystemFile): RandomProblem | null {
   const rng = makeRng(seed);
@@ -96,6 +211,7 @@ export function generateProblem(seed: number, own: SystemFile, opps: SystemFile)
     const { auction, rules } = runAuction(deal, dealer, vul, systems);
     const { contract, leader } = checkAuction(auction, dealer);
     if (!contract || !leader || sameSide(contract.declarer, mine)) continue;
+    if (auctionFlaw(deal, dealer, vul, systems, auction, rules) !== null) continue;
     const t = transposeToWest(dealer, vul, leader);
     const tDeal = rotateDeal(deal, t.shift);
     return { seed, deal: tDeal, dealer: t.dealer, vul: t.vul, auction, leader: t.leader, hand: tDeal.W, rules };
