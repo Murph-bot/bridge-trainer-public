@@ -95,6 +95,7 @@
   "res.relation.supports": { "en": "supports your lead", "el": "υποστηρίζει την αντάμ σας" },
   "res.relation.against": { "en": "argues against your lead", "el": "συνηγορεί κατά της αντάμ σας" },
   "res.relation.other": { "en": "recommends another lead", "el": "προτείνει άλλη αντάμ" },
+  "res.relation.avoidOther": { "en": "avoids another lead", "el": "αποφεύγει άλλη αντάμ" },
   "res.relation.tip": { "en": "tip", "el": "συμβουλή" },
   "res.impossible": { "en": "No deals fit this hand and auction within the time limit: the auction constraints are impossible or too tight. Check the auction against the hand.", "el": "Καμία διανομή δεν ταιριάζει σε αυτό το χέρι και τις αγορές μέσα στο χρονικό όριο: οι περιορισμοί των αγορών είναι αδύνατοι ή πολύ στενοί. Ελέγξτε τις αγορές σε σχέση με το χέρι." },
   "res.conflicts": { "en": "Conflicts found in the auction", "el": "Συγκρούσεις που βρέθηκαν στις αγορές" },
@@ -129,6 +130,7 @@
   "explain.verdict.best": { "en": "{card} is the best lead on the sample.", "el": "Το {card} είναι η καλύτερη αντάμ στο δείγμα." },
   "explain.verdict.equalBest": { "en": "{card} is equal best with {best} within sampling noise.", "el": "Το {card} είναι ισοδύναμο με το {best}, μέσα στο στατιστικό σφάλμα." },
   "explain.verdict.close": { "en": "{card} is close to the best lead, {best}.", "el": "Το {card} είναι κοντά στην καλύτερη αντάμ, {best}." },
+  "explain.verdict.mid": { "en": "{card} is playable, but trails the best lead, {best}.", "el": "Το {card} παίζεται, αλλά υστερεί από την καλύτερη αντάμ, {best}." },
   "explain.verdict.worse": { "en": "{card} is clearly behind the best lead, {best}.", "el": "Το {card} υστερεί σαφώς από την καλύτερη αντάμ, {best}." },
   "explain.verdict.ddBest": { "en": "{card} is the double-dummy best lead on the sample.", "el": "Το {card} είναι η καλύτερη αντάμ με ανοιχτά φύλλα στο δείγμα." },
   "explain.verdict.noiseRule": { "en": "{card} is within sampling noise of the double-dummy best lead {best}; the lead rules {rules} decide in its favour.", "el": "Το {card} είναι εντός στατιστικού σφάλματος από την καλύτερη αντάμ με ανοιχτά φύλλα, {best}· οι κανόνες αντάμ {rules} κρίνουν υπέρ του." },
@@ -257,5 +259,8 @@
   "principle.avoidKingWithoutQ": { "en": "Avoid leading the king ({card}) without the queen unless holding AK or partner bid the suit.", "el": "Μην παίζετε τον ρήγα ({card}) χωρίς ντάμα, εκτός αν έχετε AK ή δήλωσε το χρώμα ο συμπαίκτης." },
   "principle.avoidAQJThird": { "en": "Avoid leading from three-card AQJ ({card}); with a fourth card (AQJx+) in notrump, leading the queen becomes standard.", "el": "Αποφύγετε να βγείτε από τρίφυλλο AQJ ({card})· με τέταρτο φύλλο (AQJx+) στα Χωρίς Ατού, η αντάμ ντάμα είναι στάνταρ." },
   "res.standardWarning": { "en": "Standard lead warning ({card}): {rule}", "el": "Προειδοποίηση βασικού κανόνα ({card}): {rule}" },
+  "res.standardPrinciple": { "en": "Standard rule · {card}", "el": "Βασικός κανόνας · {card}" },
+  "quiz.goal": { "en": "They need {decl} tricks; you need {def} to beat it.", "el": "Χρειάζονται {decl} λεβέ· εσείς θέλετε {def} για να το ρίξετε." },
+  "res.lowDefeat": { "en": "This contract almost always makes; the aim here is to save overtricks.", "el": "Το συμβόλαιο βγαίνει σχεδόν πάντα· στόχος εδώ είναι να κόψετε παραπανίσιες λεβέ." },
   "res.ddVsStandard": { "en": "Double-dummy best: {best} ({bestPct}%), but it breaks a standard lead rule. Best standard lead: {alt} ({altPct}%, {diffPct}% behind).", "el": "Με ανοιχτά φύλλα: {best} ({bestPct}%), αλλά παραβιάζει βασικό κανόνα αντάμ. Καλύτερη στάνταρ αντάμ: {alt} ({altPct}%, διαφορά {diffPct}%)." }
 }

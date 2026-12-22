@@ -16,16 +16,32 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
   return el;
 }
 
+import type { Suit } from "../engine/types.ts";
+
+const SUIT_CLASS: Record<Suit | "♠" | "♥" | "♦" | "♣", "suit-s" | "suit-h" | "suit-d" | "suit-c"> = {
+  S: "suit-s",
+  "♠": "suit-s",
+  H: "suit-h",
+  "♥": "suit-h",
+  D: "suit-d",
+  "♦": "suit-d",
+  C: "suit-c",
+  "♣": "suit-c",
+};
+
+export function suitClass(s: Suit | "♠" | "♥" | "♦" | "♣"): "suit-s" | "suit-h" | "suit-d" | "suit-c" {
+  return SUIT_CLASS[s];
+}
+
 const SUIT_RE = /([♠♥♦♣])((?:10|[AKQJ2-9])+)?/g;
 
-/** Text with suit symbols (and the ranks after them, as in ♥876) coloured by suit. */
+/** Text with suit symbols (and the ranks after them, as in ♥876) coloured using a 4-color palette. */
 export function suited(text: string): DocumentFragment {
   const frag = document.createDocumentFragment();
   let last = 0;
   for (const m of text.matchAll(SUIT_RE)) {
     if (m.index > last) frag.append(text.slice(last, m.index));
-    const red = m[1] === "♥" || m[1] === "♦";
-    frag.append(h("span", { class: red ? "red" : "black" }, m[0]));
+    frag.append(h("span", { class: suitClass(m[1] as "♠" | "♥" | "♦" | "♣") }, m[0]));
     last = m.index + m[0].length;
   }
   if (last < text.length) frag.append(text.slice(last));

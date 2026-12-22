@@ -7,6 +7,7 @@ export const EXPLAIN_EN: Record<Key, string> = {
   "explain.verdict.best": "{card} is the best lead on the sample.",
   "explain.verdict.equalBest": "{card} is equal best with {best} within sampling noise.",
   "explain.verdict.close": "{card} is close to the best lead, {best}.",
+  "explain.verdict.mid": "{card} is playable, but trails the best lead, {best}.",
   "explain.verdict.worse": "{card} is clearly behind the best lead, {best}.",
   "explain.verdict.ddBest": "{card} is the double-dummy best lead on the sample.",
   "explain.verdict.noiseRule": "{card} is within sampling noise of the double-dummy best lead {best}; the lead rules {rules} decide in its favour.",

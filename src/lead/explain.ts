@@ -11,8 +11,8 @@ export interface MsgRef {
 
 export interface ExplainRule {
   ruleId: string;
-  /** supports: recommends the user's card; against: the user's card is what the rule prefers to avoid; other: recommends something else. */
-  relation: "supports" | "against" | "other" | "tip";
+  /** supports: recommends the user's card; against: the user's card is what the rule prefers to avoid; other: recommends something else; avoidOther: warns against a different card. */
+  relation: "supports" | "against" | "other" | "avoidOther" | "tip";
   weight: number;
   cards: Card[];
   /** The book's own wording, English as in data/lead-rules.json (not translated). */
@@ -76,17 +76,31 @@ export function buildExplanation(
       ? d.ruleIds.length > 0 ? "explain.verdict.noiseRule" : "explain.verdict.ddBest"
       : d.userStatus === "noise"
         ? d.ruleIds.length > 0 ? "explain.verdict.noiseBehind" : "explain.verdict.noiseTie"
-        : rate.ratingPct >= 50 ? "explain.verdict.close" : "explain.verdict.worse"
-    : bestIsUser ? "explain.verdict.best" : rate.equalBest ? "explain.verdict.equalBest" : rate.sDD >= 0.5 ? "explain.verdict.close" : "explain.verdict.worse";
+        : rate.ratingPct >= 80 ? "explain.verdict.close" : rate.ratingPct >= 50 ? "explain.verdict.mid" : "explain.verdict.worse"
+    : bestIsUser ? "explain.verdict.best" : rate.equalBest ? "explain.verdict.equalBest" : rate.sDD >= 0.8 ? "explain.verdict.close" : rate.sDD >= 0.5 ? "explain.verdict.mid" : "explain.verdict.worse";
   const bestForVerdict = d && d.userStatus === "top" ? d.ddBest : rate.bestCard;
   const unit = ctx.scoring === "IMP" ? "imp" : "mp";
   const relation = (h: RuleHit): ExplainRule["relation"] =>
-    h.kind === "tip" ? "tip" : h.cards.includes(userCard) || (h.suitWide && h.cards.some((c) => c[1] === userCard[1])) ? (h.kind === "recommend" ? "supports" : "against") : "other";
-  const rank = { supports: 0, against: 1, tip: 2, other: 3 };
-  const rules: ExplainRule[] = rate.allHits
+    h.kind === "tip"
+      ? "tip"
+      : h.cards.includes(userCard) || (h.suitWide && h.cards.some((c) => c[1] === userCard[1]))
+        ? h.kind === "recommend"
+          ? "supports"
+          : "against"
+        : h.kind === "avoid"
+          ? "avoidOther"
+          : "other";
+  const rank = { supports: 0, against: 1, tip: 2, other: 3, avoidOther: 4 };
+  const sortedRules: ExplainRule[] = rate.allHits
     .map((h) => ({ ruleId: h.ruleId, relation: relation(h), weight: h.weight, cards: h.cards, text: h.text, book: h.book, page: h.page, evidence: h.evidence }))
-    .sort((a, b) => rank[a.relation] - rank[b.relation] || Math.abs(b.weight) - Math.abs(a.weight) || a.ruleId.localeCompare(b.ruleId))
-    .filter((r, i) => r.relation !== "other" || i < 12);
+    .sort((a, b) => rank[a.relation] - rank[b.relation] || Math.abs(b.weight) - Math.abs(a.weight) || a.ruleId.localeCompare(b.ruleId));
+  const seenIds = new Set<string>();
+  const rules: ExplainRule[] = [];
+  for (const r of sortedRules) {
+    if (seenIds.has(r.ruleId)) continue;
+    seenIds.add(r.ruleId);
+    if (r.relation !== "other" && r.relation !== "avoidOther" || rules.length < 12) rules.push(r);
+  }
   const agreed = rate.cardPenalty;
   const notes: MsgRef[] = [];
   if (sample.n < FEW_DEALS) notes.push({ key: "explain.note.fewDeals", params: { n: sample.n, min: FEW_DEALS } });
@@ -111,7 +125,7 @@ export function buildExplanation(
 }
 
 export const EXPLAIN_KEYS = [
-  "explain.verdict.best", "explain.verdict.equalBest", "explain.verdict.close", "explain.verdict.worse",
+  "explain.verdict.best", "explain.verdict.equalBest", "explain.verdict.close", "explain.verdict.mid", "explain.verdict.worse",
   "explain.verdict.ddBest", "explain.verdict.noiseRule", "explain.verdict.noiseBehind", "explain.verdict.noiseTie",
   "explain.defeat", "explain.best", "explain.card.wrongCard", "explain.signal.ntAce", "explain.signal.ntKing",
   "explain.bias.B1", "explain.bias.B3", "explain.bias.B4", "explain.bias.B5",
