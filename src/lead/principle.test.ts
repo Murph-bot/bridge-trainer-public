@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Suit } from "../engine/types.ts";
 import type { Analysis } from "./analyse.ts";
+import { buildExplanation } from "./explain.ts";
 import type { ExplainRule } from "./explain.ts";
 import { derivePrinciple, PRINCIPLE_KEYS } from "./principle.ts";
 
@@ -126,5 +127,53 @@ describe("derivePrinciple", () => {
 
   it("exports non-empty PRINCIPLE_KEYS", () => {
     expect(PRINCIPLE_KEYS.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("buildExplanation cleanup", () => {
+  it("deduplicates ruleIds, tags non-user avoid hits as avoidOther, and uses verdict.mid for 50..79", () => {
+    const baseRate = {
+      n: 200,
+      bestCard: "4H" as Card,
+      top: [{ card: "4H" as Card, cards: ["4H" as Card], pDef: 0.13, eDef: 2.93, loss: 0, sR: 0.8 }],
+      options: [
+        { card: "4H" as Card, cards: ["4H" as Card], pDef: 0.13, eDef: 2.93, loss: 0, sR: 0.8 },
+        { card: "KS" as Card, cards: ["KS" as Card], pDef: 0.045, eDef: 2.38, loss: 1.24, sR: 0 },
+      ],
+      pDefUser: 0.045,
+      eDefUser: 2.38,
+      pDefBest: 0.13,
+      eDefBest: 2.93,
+      lossUser: 1.24,
+      ratingPct: 55,
+      sDD: 0.55,
+      sREffective: 0,
+      equalBest: false,
+      allHits: [
+        { ruleId: "NT-011", kind: "recommend", weight: 0.6, cards: ["4H"], text: "4th best", book: "", page: 0, evidence: "author_advice", suitWide: false },
+        { ruleId: "NT-011", kind: "recommend", weight: 0.6, cards: ["6H"], text: "4th best", book: "", page: 0, evidence: "author_advice", suitWide: false },
+        { ruleId: "STD-010", kind: "avoid", weight: -1, cards: ["JD"], text: "No J without T", book: "Standard Leads", page: 0, evidence: "author_advice", suitWide: false },
+        { ruleId: "STD-008", kind: "avoid", weight: -1, cards: ["KS"], text: "No K without Q", book: "Standard Leads", page: 0, evidence: "author_advice", suitWide: false },
+      ],
+      cardPenalty: { applied: false, agreedCard: null, agreed: null },
+      biases: [],
+      decision: { userStatus: "outside", ddBest: "4H", top: "4H", ruleIds: [], metric: "IMP", gap: 1.24, gapSe: 0.24, noiseK: 1.5 },
+    } as never;
+    const ctx = {
+      hand: SAMPLE_HAND,
+      contractType: "NT",
+      scoring: "IMP",
+    } as never;
+    const exp = buildExplanation(
+      baseRate,
+      ctx,
+      "KS",
+      { n: 200, tried: 500, acceptanceRate: 0.4, relaxations: [], timedOut: false, seed: 1, unmatchedCalls: 0 },
+      { dd: 1, rules: 0, context: "NT", metric: "imp" },
+    );
+    expect(exp.verdict.key).toBe("explain.verdict.mid");
+    expect(exp.rules.filter((r) => r.ruleId === "NT-011").length).toBe(1);
+    expect(exp.rules.find((r) => r.ruleId === "STD-008")?.relation).toBe("against");
+    expect(exp.rules.find((r) => r.ruleId === "STD-010")?.relation).toBe("avoidOther");
   });
 });
