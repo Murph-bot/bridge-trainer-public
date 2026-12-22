@@ -12,6 +12,7 @@ import { getLang, loadLang, setLang, t } from "../i18n/i18n.ts";
 import type { Lang } from "../i18n/i18n.ts";
 import type { Scoring } from "../rules/types.ts";
 import { ALL_BIDS, checkAuction, checkProblem, legalCalls } from "./auction.ts";
+import { playPathFor, trackPage } from "./analytics.ts";
 import type { ProblemCheck } from "./auction.ts";
 import { dailySeed, formatDailyLabel, formatProblemHash, localDateKey, parseProblemHash } from "./daily.ts";
 import { h, suited, suitClass } from "./dom.ts";
@@ -528,6 +529,7 @@ export function mountApp(root: HTMLElement): void {
     });
     saveStats(stats);
     state.recorded = true;
+    trackPage(playPathFor({ isDaily: state.isDaily, hasRandom: state.random !== null, fromShare: state.fromShare, theme: state.theme }));
     refreshProgress();
     refreshDailyBtn();
   }
@@ -694,6 +696,7 @@ export function mountApp(root: HTMLElement): void {
     try {
       if (typeof navigator.share === "function") {
         await navigator.share({ title: t("app.title"), text, url });
+        trackPage("/action/share");
         return;
       }
     } catch (err) {
@@ -704,6 +707,7 @@ export function mountApp(root: HTMLElement): void {
     } catch {
       return;
     }
+    trackPage("/action/share");
     state.shareCopied = true;
     refreshResults();
     if (shareTimer !== null) clearTimeout(shareTimer);
@@ -1045,7 +1049,7 @@ export function mountApp(root: HTMLElement): void {
     slider = h("input", { type: "range", min: "0", max: "100", step: "5", testid: "weights-slider", oninput: () => { state.wDD = Number(slider.value) / 100; refreshControls(); if (problem() && cache?.key === dealKey()) evaluate(); } });
     progress = h("span", { class: "progress", testid: "progress" });
     rerunBtn = h("button", { type: "button", testid: "rerun-btn", onclick: () => evaluate(true) }, t("run.rerun"));
-    refineBtn = h("button", { type: "button", class: "refine-btn", testid: "refine-btn", onclick: () => { const p = problem(); if (p) void start(p, DEALS_REFINED, cache?.key === dealKey() ? cache.solved : undefined); } }, t("run.refine", { n: DEALS_REFINED }));
+    refineBtn = h("button", { type: "button", class: "refine-btn", testid: "refine-btn", onclick: () => { const p = problem(); if (p) { trackPage("/action/refine"); void start(p, DEALS_REFINED, cache?.key === dealKey() ? cache.solved : undefined); } } }, t("run.refine", { n: DEALS_REFINED }));
     cancelBtn = h("button", { type: "button", testid: "cancel-btn", onclick: () => { controller?.abort(); } }, t("run.cancel"));
     resetWBtn = h("button", { type: "button", class: "link", testid: "weights-reset", onclick: () => { state.wDD = null; refreshControls(); evaluate(); } }, t("run.weightsReset"));
     dailyBtn = h("button", { type: "button", class: "daily-btn", testid: "daily-btn", onclick: () => loadDaily() }, t("daily.btn"));
