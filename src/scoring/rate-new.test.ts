@@ -101,4 +101,14 @@ describe("per-scoring-form tie-break weights", () => {
     expect(tieBreakSet(joint.tieBreak, "MP")).toEqual({ familyWeights: { nt: 1, suit: 0, mpd: 0 }, weights: { "NT-050": 1 }, dropped: [], biasOff: ["B1"] });
     expect(() => parseLeadConfig({ ...raw, tieBreak: { ...raw.tieBreak, byScoring: { XIMP: {} } } })).toThrow("not a scoring form");
   });
+  it("standard rules break near-ties in both IMP and MP scoring without overriding a clear DD winner", () => {
+    expect(tieBreakWeight(LEAD_CONFIG.tieBreak, "STD-001", "standard", "IMP")).toBeGreaterThan(0);
+    expect(tieBreakWeight(LEAD_CONFIG.tieBreak, "STD-001", "standard", "MP")).toBeGreaterThan(0);
+    // Option 0 (anti-standard) beats Option 1 (standard) by 1% on N=200 deals (inside noise) -> Option 1 wins!
+    const nearTie = { n: 200, means: [0.51, 0.50], tieMeans: [0, 0], se: [[0, 0.03], [0.03, 0]], biasIds: [], bias: [[], []], contrib: [{ "STD-001": -1 }, {}] as Record<string, number>[] };
+    expect(decide(nearTie, { noiseK: 1.5, weightOf: () => 1.5, biasOn: () => false }).order[0]).toBe(1);
+    // Option 0 clearly beats Option 1 by 20% (outside noise) -> DD winner Option 0 stays #1!
+    const clearDd = { n: 200, means: [0.70, 0.50], tieMeans: [0, 0], se: [[0, 0.03], [0.03, 0]], biasIds: [], bias: [[], []], contrib: [{ "STD-001": -1 }, {}] as Record<string, number>[] };
+    expect(decide(clearDd, { noiseK: 1.5, weightOf: () => 1.5, biasOn: () => false }).order[0]).toBe(0);
+  });
 });

@@ -1,7 +1,7 @@
 import type { Card, Contract, Deal, Rank, Suit, Vul } from "../engine/types.ts";
 import type { LeadConfig } from "../lead/config.ts";
 import { partnershipCard } from "../rules/carding.ts";
-import type { AgreedCard, CardTables } from "../rules/carding.ts";
+import type { AgreedCard, CardTables, SuitRole } from "../rules/carding.ts";
 import { evaluateRules, sortedRanks } from "../rules/engine.ts";
 import type { CompiledRule } from "../rules/engine.ts";
 import type { LeadContext, RuleHit, Scoring } from "../rules/types.ts";
@@ -187,7 +187,8 @@ export function makeRater(inp: RaterInput) {
     const technical = ev.hits.some((h) => h.kind === "recommend" && h.technical && h.cards.some((c) => c[1] === suit));
     if (technical) return null;
     const suitRanks = sortedRanks(inp.leaderHand.filter((c) => c[1] === suit).map((c) => c[0] as Rank));
-    return partnershipCard(inp.cards.partnership, suitRanks, ctx.contractType, inp.cards.options);
+    const role: SuitRole = ctx.roles.partner.includes(suit) ? "partner" : suit === ctx.trump ? "trump" : "side";
+    return partnershipCard(inp.cards.partnership, suitRanks, ctx.contractType, inp.cards.options, role);
   };
   const agreedRep = (o: LeadOption): Card => {
     const ag = agreedForSuit(o.suit);

@@ -976,24 +976,23 @@ def carding(profile):
         "cardChoiceTable": [
             {"order": 1, "contract": "any", "holding": "singleton", "card": "the card", "confidence": "default-assumed"},
             {"order": 2, "contract": "any", "holding": "doubleton", "card": "top (10x -> 10, 9x -> 9)", "confidence": "source"},
-            {"order": 3, "contract": "suit", "holding": "AK (doubleton)", "card": "K", "confidence": "source-interpreted", "gap": "G-LEAD-1"},
+            {"order": 3, "contract": "any", "holding": "AK (doubleton)", "card": "K", "confidence": "source-interpreted", "gap": "G-LEAD-1"},
             {"order": 4, "contract": "suit", "holding": "AK (3+ cards)", "card": "A", "confidence": "source-interpreted", "gap": "G-LEAD-1"},
             {"order": 5, "contract": "nt", "holding": "AK + 5 or more cards (strong suit)", "card": "A, asks count/unblock", "confidence": "source-interpreted"},
             {"order": 6, "contract": "nt", "holding": "AK (3+ cards)", "card": "K, asks attitude", "confidence": "source-interpreted"},
-            {"order": 7, "contract": "suit", "holding": "A without K", "card": "A", "confidence": "source-interpreted"},
-            {"order": 8, "contract": "any", "holding": "KQ(+)", "card": "K", "confidence": "default-assumed", "gap": "G-LEAD-2"},
-            {"order": 9, "contract": "nt", "holding": "AQJ(+)", "card": "Q", "confidence": "source"},
-            {"order": 10, "contract": "any", "holding": "QJ(+)", "card": "Q", "confidence": "source"},
-            {"order": 11, "contract": "any", "holding": "KJ10(+)", "card": "J", "confidence": "source"},
-            {"order": 12, "contract": "nt", "holding": "AJ10(+)", "card": "J", "confidence": "source"},
-            {"order": 13, "contract": "any", "holding": "J10(+)", "card": "J", "confidence": "source"},
-            {"order": 14, "contract": "any", "holding": "K109(+), Q109(+)", "card": "10", "confidence": "source"},
-            {"order": 15, "contract": "nt", "holding": "A109(+), AQ109(+)", "card": "10", "confidence": "source"},
-            {"order": 16, "contract": "any", "holding": "109(+)", "card": "10", "confidence": "source"},
-            {"order": 17, "contract": "any", "holding": "honour, 3 cards", "card": "3rd best", "confidence": "source"},
-            {"order": 18, "contract": "any", "holding": "honour, 4+ cards", "card": "4th best", "confidence": "source"},
-            {"order": 19, "contract": "any", "holding": "no honour above 10 (xxx, xxxx, 10xxx)", "card": "2nd highest", "confidence": "source"}],
-        "notes": "Starting-player carding: 3rd from 3 and 4th from 4+ under any honour (A/K/Q/J), top of sequence and interior sequence (no Journalist 10/9). Book-derived fallback lives in lead-card-choice.json."}
+            {"order": 7, "contract": "any", "holding": "KQ(+)", "card": "K", "confidence": "default-assumed", "gap": "G-LEAD-2"},
+            {"order": 8, "contract": "nt", "holding": "AQJ (4+ cards)", "card": "Q", "confidence": "source"},
+            {"order": 9, "contract": "any", "holding": "QJ(+)", "card": "Q", "confidence": "source"},
+            {"order": 10, "contract": "any", "holding": "KJ10(+)", "card": "J", "confidence": "source"},
+            {"order": 11, "contract": "nt", "holding": "AJ10(+)", "card": "J", "confidence": "source"},
+            {"order": 12, "contract": "any", "holding": "J10(+)", "card": "J", "confidence": "source"},
+            {"order": 13, "contract": "any", "holding": "K109(+), Q109(+)", "card": "10", "confidence": "source"},
+            {"order": 14, "contract": "nt", "holding": "A109(+), AQ109(+)", "card": "10", "confidence": "source"},
+            {"order": 15, "contract": "any", "holding": "109(+)", "card": "10", "confidence": "source"},
+            {"order": 16, "contract": "any", "holding": "honour, 3 cards", "card": "3rd best", "confidence": "source"},
+            {"order": 17, "contract": "any", "holding": "honour, 4+ cards", "card": "4th best", "confidence": "source"},
+            {"order": 18, "contract": "any", "holding": "no honour above 10 (xxx, xxxx, 10xxx)", "card": "2nd highest", "confidence": "source"}],
+        "notes": "Standard opening-lead carding: AK doubleton always leads K; 4+ card AQJ leads Q in NT (avoid 3-card AQJ); never bare A without K vs suit (except singleton A / partner's suit); never K without Q unless AK or partner's suit; 3rd from 3 and 4th from 4+ under any honour; top of sequence and interior sequence. Book-derived fallback lives in lead-card-choice.json."}
 
 
 def conventions(profile):

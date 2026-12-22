@@ -38,7 +38,7 @@ describe("card selection is unchanged", () => {
     ["AK", "suit", "K"],
     ["AK2", "suit", "A"],
     ["AK72", "suit", "A"],
-    ["AK", "NT", "A"],
+    ["AK", "NT", "K"],
     ["AK2", "NT", "K"],
     ["AK752", "NT", "A"],
   ])("%s against %s leads %s", (holding, type, want) => {

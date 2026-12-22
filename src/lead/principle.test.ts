@@ -103,6 +103,27 @@ describe("derivePrinciple", () => {
     expect(derivePrinciple(aSlam, "5H", true)).toEqual({ kind: "principle", msg: { key: "principle.slamPassive", params: { card: "5H" } } });
   });
 
+  it("flags new standard-lead traps and prioritizes STD-* against rules over supports", () => {
+    const aqxxHand: Card[] = ["AS", "QS", "6S", "2S", "KH", "8H", "3H", "QD", "JD", "5D", "4C", "3C", "2C"];
+    expect(derivePrinciple(makeAnalysis({ hand: aqxxHand, bestCard: "QD", contractType: "NT", trump: null }), "QS", false)).toEqual({
+      kind: "principle",
+      msg: { key: "principle.avoidAQxxQueen", params: { card: "QS" } },
+    });
+    expect(derivePrinciple(makeAnalysis({ hand: aqxxHand, bestCard: "QD", contractType: "NT", trump: null }), "KH", false)).toEqual({
+      kind: "principle",
+      msg: { key: "principle.avoidKingWithoutQ", params: { card: "KH" } },
+    });
+    const aqj3Hand: Card[] = ["AS", "QS", "JS", "8H", "7H", "3H", "2H", "QD", "JD", "5D", "4C", "3C", "2C"];
+    expect(derivePrinciple(makeAnalysis({ hand: aqj3Hand, bestCard: "QD", contractType: "NT", trump: null }), "QS", false)).toEqual({
+      kind: "principle",
+      msg: { key: "principle.avoidAQJThird", params: { card: "QS" } },
+    });
+
+    const support = { ruleId: "STD-012", relation: "supports" as const, weight: 0.9, cards: ["QS" as Card], text: "Partner suit", book: "Standard Leads", page: 0, evidence: "author_advice" as const };
+    const against = { ruleId: "STD-001", relation: "against" as const, weight: -1, cards: ["QS" as Card], text: "No Q from AQxx", book: "Standard Leads", page: 0, evidence: "author_advice" as const };
+    expect(derivePrinciple(makeAnalysis({ hand: aqxxHand, bestCard: "QS", rules: [support, against] }), "QS", true)).toEqual({ kind: "rule", rule: against });
+  });
+
   it("exports non-empty PRINCIPLE_KEYS", () => {
     expect(PRINCIPLE_KEYS.length).toBeGreaterThanOrEqual(10);
   });

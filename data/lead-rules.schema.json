@@ -115,7 +115,7 @@
    "properties": {
     "id": {
      "type": "string",
-     "pattern": "^(NT|SU|MP)-[0-9]{3}$"
+     "pattern": "^(NT|SU|MP|STD)-[0-9]{3}$"
     },
     "contract_type": {
      "enum": [
@@ -384,7 +384,8 @@
        "enum": [
         "nt",
         "suit",
-        "mpd"
+        "mpd",
+        "standard"
        ]
       },
       "chapter": {

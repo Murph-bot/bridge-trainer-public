@@ -5,10 +5,10 @@
   {
    "holding": "AK (doubleton)",
    "vs_NT": {
-    "card": "A, then K"
+    "card": "K"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "K"
    }
   },
   {
@@ -35,7 +35,7 @@
     "card": "4th best"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "avoid"
    }
   },
   {
@@ -44,7 +44,7 @@
     "card": "low"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "avoid"
    }
   },
   {
@@ -53,7 +53,7 @@
     "card": "A"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "avoid"
    }
   },
   {
@@ -102,12 +102,21 @@
    }
   },
   {
-   "holding": "AQJ / AQJx / AQJxx",
+   "holding": "AQJx / AQJxx",
    "vs_NT": {
     "card": "Q"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "avoid"
+   }
+  },
+  {
+   "holding": "AQJ",
+   "vs_NT": {
+    "card": "avoid"
+   },
+   "vs_suit": {
+    "card": "avoid"
    }
   },
   {
@@ -116,7 +125,7 @@
     "card": "J"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "avoid"
    }
   },
   {
@@ -125,7 +134,7 @@
     "card": "T"
    },
    "vs_suit": {
-    "card": "A"
+    "card": "avoid"
    }
   },
   {
@@ -156,12 +165,21 @@
    }
   },
   {
-   "holding": "Kx",
+   "holding": "partner's suit: Kx",
    "vs_NT": {
     "card": "K"
    },
    "vs_suit": {
     "card": "K"
+   }
+  },
+  {
+   "holding": "Kx",
+   "vs_NT": {
+    "card": "avoid"
+   },
+   "vs_suit": {
+    "card": "avoid"
    }
   },
   {
@@ -194,10 +212,10 @@
   {
    "holding": "Qx",
    "vs_NT": {
-    "card": "Q"
+    "card": "avoid"
    },
    "vs_suit": {
-    "card": "Q"
+    "card": "avoid"
    }
   },
   {

@@ -7,7 +7,9 @@ import type { LeadContext, PerScoring, Scoring } from "./types.ts";
 /** Conditions on one suit of the leader's hand. Every given field must hold. */
 export interface SuitSpec {
   role?: string[];
+  notRole?: string[];
   minLen?: number;
+  maxLen?: number;
   has?: Rank[];
   lacks?: Rank[];
   /** The top cards in order, e.g. "KQJT" or "Q". */
@@ -36,6 +38,8 @@ export interface AvoidSpec {
 interface MachineBase {
   /** Matched cards count against the rule instead of for it (the rule says "not this suit"). */
   negative?: boolean;
+  /** Emit only avoid hits from `avoid` without adding any recommend hits. */
+  avoidOnly?: boolean;
   avoid?: AvoidSpec;
 }
 
@@ -72,10 +76,17 @@ function specPred(spec: SuitSpec): SuitPred {
     if (!p) throw new Error(`machine: unknown suit role "${r}"`);
     return p;
   });
+  const notRoles = (spec.notRole ?? []).map((r) => {
+    const p = suitRole(r);
+    if (!p) throw new Error(`machine: unknown suit role "${r}"`);
+    return p;
+  });
   return (v, ctx) => {
     const r = v.ranks;
     if (!roles.every((p) => p(v, ctx))) return false;
+    if (notRoles.some((p) => p(v, ctx))) return false;
     if (spec.minLen !== undefined && r.length < spec.minLen) return false;
+    if (spec.maxLen !== undefined && r.length > spec.maxLen) return false;
     if (spec.has && !spec.has.every((x) => r.includes(x))) return false;
     if (spec.lacks && spec.lacks.some((x) => r.includes(x))) return false;
     if (spec.headedBy !== undefined && r.slice(0, spec.headedBy.length).join("") !== spec.headedBy) return false;

@@ -158,6 +158,23 @@ export function ddOnlyWarning(a: Analysis): { best: Card[]; alt: Card[] } | null
   return alt ? { best: best.cards, alt: alt.cards } : null;
 }
 
+/**
+ * When the double-dummy top option breaks a hard STD-* rule (or lacks rule backing),
+ * pair it with the highest-ranked standard-clean alternative and their real DD defeat percentages.
+ */
+export function standardVsDdComparison(a: Analysis): { best: Card[]; bestPct: string; alt: Card[]; altPct: string; diffPct: string } | null {
+  const opts = a.rate.options;
+  const best = opts[0];
+  if (!best) return null;
+  const hits = a.rate.allHits.filter((h) => h.kind === "avoid" && h.ruleId.startsWith("STD-"));
+  const breaksStd = (cards: readonly Card[]): boolean => hits.some((h) => h.cards.some((c) => cards.includes(c)));
+  if (!breaksStd(best.cards)) return null;
+  const alt = opts.slice(1).find((o) => !breaksStd(o.cards) && o.sR >= SUPPORTED) ?? opts.slice(1).find((o) => !breaksStd(o.cards));
+  if (!alt) return null;
+  const diff = Math.max(0, best.pDef - alt.pDef);
+  return { best: best.cards, bestPct: pct(best.pDef), alt: alt.cards, altPct: pct(alt.pDef), diffPct: pct(diff) };
+}
+
 /** The gap in the deciding metric's own unit: P(defeat) in percentage points, tricks, or IMPs. */
 function gapText(metric: string, x: number): string {
   return metric === "Pdef" ? t("res.trust.unit.pdef", { x: pct(x) }) : metric === "Edef" ? t("res.trust.unit.tricks", { x: x.toFixed(2) }) : t("res.trust.unit.imp", { x: x.toFixed(2) });
@@ -272,12 +289,33 @@ export function renderResults(inp: ResultsInput): HTMLElement {
     h("div", { class: "row next-row" }, next(), shareBtn, h("span", { class: "muted" }, t("quiz.shortcut"))),
   );
 
-  const warn = ddOnlyWarning(a);
-  if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
+  const ddVsStd = standardVsDdComparison(a);
+  if (ddVsStd) {
+    body.append(
+      h(
+        "p",
+        { class: "notice warn dd-vs-standard", testid: "dd-vs-standard" },
+        suited(t("res.ddVsStandard", { best: groupText(ddVsStd.best), bestPct: ddVsStd.bestPct, alt: groupText(ddVsStd.alt), altPct: ddVsStd.altPct, diffPct: ddVsStd.diffPct })),
+      ),
+    );
+  } else {
+    const warn = ddOnlyWarning(a);
+    if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
+  }
 
+  const stdViolation = e.rules.find((rl) => rl.relation === "against" && rl.ruleId.startsWith("STD-"));
   const principle = derivePrinciple(a, userCard, isBestLead(a, userCard));
   body.append(
     h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
+    ...(stdViolation
+      ? [
+          h(
+            "p",
+            { class: "notice warn standard-warning", testid: "standard-warning" },
+            suited(t("res.standardWarning", { card: cardText(userCard), rule: ruleText(stdViolation.ruleId, stdViolation.text) })),
+          ),
+        ]
+      : []),
     h("div", { class: "principle-box", testid: "principle-box" }, h("span", { class: "principle-label" }, t("res.principle")), h("span", { class: "principle-text" }, principleText(principle))),
   );
   if (e.cardAdvice) body.append(h("p", { class: "notice warn card-advice", testid: "card-advice-banner" }, suited(renderMsg(e.cardAdvice))));

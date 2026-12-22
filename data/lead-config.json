@@ -3,25 +3,100 @@
   "provenance": "weights: lead-weights.md section 1; biases: lead-weights.md section 3 (B1, B3, B4, B5); settings: README defaults; hand-strength thresholds and entry count approved in docs/rulings-01.md section 7; bias sizes with status 'proposal' stay proposals; phase 6: tieBreak and adaptive sections added (lead-config.baseline.json is the phase-5 file the legacy blend mode reads)",
   "status": "approved",
   "weights": [
-    {"context":"doubled_sacrifice","wDD":0.7,"wR":0.3,"metric":"Edef"},
-    {"context":"grand_slam","wDD":0.5,"wR":0.5,"metric":"Pdef"},
-    {"context":"small_slam","wDD":0.55,"wR":0.45,"metric":{"IMP":"Pdef","MP":"Edef"}},
-    {"context":"NT_IMP","wDD":0.7,"wR":0.3,"metric":"Pdef"},
-    {"context":"NT_MP","wDD":0.65,"wR":0.35,"metric":"Edef"},
-    {"context":"suit_IMP","wDD":0.65,"wR":0.35,"metric":"Pdef"},
-    {"context":"suit_MP","wDD":0.6,"wR":0.4,"metric":"Edef"}
+    {
+      "context": "doubled_sacrifice",
+      "wDD": 0.7,
+      "wR": 0.3,
+      "metric": "Edef"
+    },
+    {
+      "context": "grand_slam",
+      "wDD": 0.5,
+      "wR": 0.5,
+      "metric": "Pdef"
+    },
+    {
+      "context": "small_slam",
+      "wDD": 0.55,
+      "wR": 0.45,
+      "metric": {
+        "IMP": "Pdef",
+        "MP": "Edef"
+      }
+    },
+    {
+      "context": "NT_IMP",
+      "wDD": 0.7,
+      "wR": 0.3,
+      "metric": "Pdef"
+    },
+    {
+      "context": "NT_MP",
+      "wDD": 0.65,
+      "wR": 0.35,
+      "metric": "Edef"
+    },
+    {
+      "context": "suit_IMP",
+      "wDD": 0.65,
+      "wR": 0.35,
+      "metric": "Pdef"
+    },
+    {
+      "context": "suit_MP",
+      "wDD": 0.6,
+      "wR": 0.4,
+      "metric": "Edef"
+    }
   ],
   "settings": {
-    "optionalCarding": {"reverseAK":false,"rusinow":false},
+    "optionalCarding": {
+      "reverseAK": false,
+      "rusinow": false
+    },
     "L_IMP": 3,
     "L_MP": 0.25,
     "cardPenalty": 0.8,
     "softPenalty": 0.3,
     "noiseSE": 2,
-    "evidenceFactor": {"simulation":1,"author_advice":0.6}
+    "evidenceFactor": {
+      "simulation": 1,
+      "author_advice": 0.6
+    }
   },
-  "impTable": [20,50,90,130,170,220,270,320,370,430,500,600,750,900,1100,1300,1500,1750,2000,2250,2500,3000,3500,4000],
-  "handStrength": {"weakMaxHcp":6,"strongMinHcp":10,"fewEntriesMax":1,"fewEntriesDef":"aces + kings (Kx or longer) outside the led suit","status":"approved"},
+  "impTable": [
+    20,
+    50,
+    90,
+    130,
+    170,
+    220,
+    270,
+    320,
+    370,
+    430,
+    500,
+    600,
+    750,
+    900,
+    1100,
+    1300,
+    1500,
+    1750,
+    2000,
+    2250,
+    2500,
+    3000,
+    3500,
+    4000
+  ],
+  "handStrength": {
+    "weakMaxHcp": 6,
+    "strongMinHcp": 10,
+    "fewEntriesMax": 1,
+    "fewEntriesDef": "aces + kings (Kx or longer) outside the led suit",
+    "status": "approved"
+  },
   "biases": [
     {
       "id": "B1",
@@ -32,15 +107,47 @@
       "status": "approved",
       "edefTricksStatus": "proposal"
     },
-    {"id":"B3","when":"unsupported-ace-nt","pdefPoints":1,"edefTricks":0,"source":"lead-weights.md B3 (proposal)","status":"proposal"},
-    {"id":"B4","when":"short-trump-one-suit","pdefPoints":0.5,"edefTricks":0,"source":"lead-weights.md B4 (proposal)","status":"proposal"},
-    {"id":"B5","when":"singleton-king-ace-on-right","pdefPoints":1.5,"edefTricks":0,"source":"lead-weights.md B5 (proposal)","status":"proposal"}
+    {
+      "id": "B3",
+      "when": "unsupported-ace-nt",
+      "pdefPoints": 1,
+      "edefTricks": 0,
+      "source": "lead-weights.md B3 (proposal)",
+      "status": "proposal"
+    },
+    {
+      "id": "B4",
+      "when": "short-trump-one-suit",
+      "pdefPoints": 0.5,
+      "edefTricks": 0,
+      "source": "lead-weights.md B4 (proposal)",
+      "status": "proposal"
+    },
+    {
+      "id": "B5",
+      "when": "singleton-king-ace-on-right",
+      "pdefPoints": 1.5,
+      "edefTricks": 0,
+      "source": "lead-weights.md B5 (proposal)",
+      "status": "proposal"
+    }
   ],
   "tieBreak": {
     "doc": "Phase 6 'new' mode. Rules only reorder options within noiseK paired standard errors of the DD-best option. Rule term = sigma * sum(weight * sign); weight = weights[rule] if present, else familyWeights[book_key]; dropped rules count 0; biasOff lists DD bias ids (B1..B5) the calibration switched off. Deciding metric: IMPs against the score-best lead at IMP scoring (expected duplicate score), mean tricks at MPs (P(defeat) in grand slams and defeat-only mode); noiseK and the SEs are in that metric's units. byScoring holds the weight set used per scoring form (its own fit, or the joint values above when the separate fit did not win the cross-validation on the odd ids); noiseK is shared. fittedAt is null while the values are unfitted placeholders; `npm run calibrate` writes this section.",
     "noiseK": 1.5,
-    "familyWeights": {"mpd":0,"nt":1,"suit":0},
-    "weights": {"NT-011":1,"NT-012":0,"NT-024":2,"NT-050":1,"NT-065":0.5},
+    "familyWeights": {
+      "mpd": 0,
+      "nt": 1,
+      "suit": 0,
+      "standard": 1.5
+    },
+    "weights": {
+      "NT-011": 1,
+      "NT-012": 0,
+      "NT-024": 2,
+      "NT-050": 1,
+      "NT-065": 0.5
+    },
     "dropped": [
       "MP-001",
       "MP-003",
@@ -185,7 +292,11 @@
       "SU-100",
       "SU-101"
     ],
-    "biasOff": ["B1","B3","B5"],
+    "biasOff": [
+      "B1",
+      "B3",
+      "B5"
+    ],
     "lossScale": {
       "Pdef": 0.25,
       "Edef": 0.5,
@@ -195,8 +306,19 @@
     "byScoring": {
       "IMP": {
         "fit": "joint",
-        "familyWeights": {"mpd":0,"nt":1,"suit":0},
-        "weights": {"NT-011":1,"NT-012":0,"NT-024":2,"NT-050":1,"NT-065":0.5},
+        "familyWeights": {
+          "mpd": 0,
+          "nt": 1,
+          "suit": 0,
+          "standard": 1.5
+        },
+        "weights": {
+          "NT-011": 1,
+          "NT-012": 0,
+          "NT-024": 2,
+          "NT-050": 1,
+          "NT-065": 0.5
+        },
         "dropped": [
           "MP-001",
           "MP-003",
@@ -341,12 +463,25 @@
           "SU-100",
           "SU-101"
         ],
-        "biasOff": ["B1","B3","B5"]
+        "biasOff": [
+          "B1",
+          "B3",
+          "B5"
+        ]
       },
       "MP": {
         "fit": "separate",
-        "familyWeights": {"mpd":0,"nt":1,"suit":0},
-        "weights": {"NT-011":0.5,"NT-050":1,"NT-065":0.5},
+        "familyWeights": {
+          "mpd": 0,
+          "nt": 1,
+          "suit": 0,
+          "standard": 1.5
+        },
+        "weights": {
+          "NT-011": 0.5,
+          "NT-050": 1,
+          "NT-065": 0.5
+        },
         "dropped": [
           "MP-001",
           "MP-003",
@@ -490,7 +625,12 @@
           "SU-100",
           "SU-101"
         ],
-        "biasOff": ["B1","B3","B4","B5"]
+        "biasOff": [
+          "B1",
+          "B3",
+          "B4",
+          "B5"
+        ]
       }
     },
     "fittedAt": "2026-10-04T22:10:23.915Z",
@@ -503,22 +643,112 @@
       "folds": 5,
       "objective": "top-1 accuracy on odd ids, IMP and MP items pooled",
       "minFireForOwnWeight": 8,
-      "kGrid": [0,0.5,1,1.5,2,2.5,3],
-      "weightGrid": [0,0.25,0.5,1,2,4]
+      "kGrid": [
+        0,
+        0.5,
+        1,
+        1.5,
+        2,
+        2.5,
+        3
+      ],
+      "weightGrid": [
+        0,
+        0.25,
+        0.5,
+        1,
+        2,
+        4
+      ]
     },
     "metrics": {
-      "cvOdd": {"correct":603,"items":822},
+      "cvOdd": {
+        "correct": 603,
+        "items": 822
+      },
       "ddOnlyOdd": 615,
-      "formCvOdd": {"IMP":{"joint":314,"separate":314,"items":411,"kept":"joint"},"MP":{"joint":300,"separate":301,"items":411,"kept":"separate"}},
+      "formCvOdd": {
+        "IMP": {
+          "joint": 314,
+          "separate": 314,
+          "items": 411,
+          "kept": "joint"
+        },
+        "MP": {
+          "joint": 300,
+          "separate": 301,
+          "items": 411,
+          "kept": "separate"
+        }
+      },
       "fitOdd": 632,
       "even": {
-        "dd": {"IMP":{"n":360,"top1":283,"top3":340},"MP":{"n":360,"top1":271,"top3":335}},
-        "new": {"IMP":{"n":360,"top1":288,"top3":343},"MP":{"n":360,"top1":273,"top3":336}},
-        "newJoint": {"IMP":{"n":360,"top1":288,"top3":343},"MP":{"n":360,"top1":272,"top3":336}},
-        "blend": {"IMP":{"n":360,"top1":237,"top3":318},"MP":{"n":360,"top1":207,"top3":298}},
-        "rules": {"IMP":{"n":360,"top1":205,"top3":292},"MP":{"n":360,"top1":178,"top3":274}}
+        "dd": {
+          "IMP": {
+            "n": 360,
+            "top1": 283,
+            "top3": 340
+          },
+          "MP": {
+            "n": 360,
+            "top1": 271,
+            "top3": 335
+          }
+        },
+        "new": {
+          "IMP": {
+            "n": 360,
+            "top1": 288,
+            "top3": 343
+          },
+          "MP": {
+            "n": 360,
+            "top1": 273,
+            "top3": 336
+          }
+        },
+        "newJoint": {
+          "IMP": {
+            "n": 360,
+            "top1": 288,
+            "top3": 343
+          },
+          "MP": {
+            "n": 360,
+            "top1": 272,
+            "top3": 336
+          }
+        },
+        "blend": {
+          "IMP": {
+            "n": 360,
+            "top1": 237,
+            "top3": 318
+          },
+          "MP": {
+            "n": 360,
+            "top1": 207,
+            "top3": 298
+          }
+        },
+        "rules": {
+          "IMP": {
+            "n": 360,
+            "top1": 205,
+            "top3": 292
+          },
+          "MP": {
+            "n": 360,
+            "top1": 178,
+            "top3": 274
+          }
+        }
       }
     }
   },
-  "adaptive": {"startDeals":200,"step":100,"cap":1000}
+  "adaptive": {
+    "startDeals": 200,
+    "step": 100,
+    "cap": 1000
+  }
 }

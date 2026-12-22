@@ -62,7 +62,7 @@ export interface LeadRule {
   preference_over: string[];
   weight: number;
   evidence: { type: "simulation" | "author_advice"; stat: string | null };
-  source: { book: string; book_key: "nt" | "suit" | "mpd"; chapter: number; page: number };
+  source: { book: string; book_key: "nt" | "suit" | "mpd" | "standard"; chapter: number; page: number };
 }
 
 /** A rule that fired for the current hand. `weight` is signed and already multiplied by the evidence factor. */
@@ -75,7 +75,7 @@ export interface RuleHit {
   suitWide: boolean;
   text: string;
   book: string;
-  bookKey: "nt" | "suit" | "mpd";
+  bookKey: "nt" | "suit" | "mpd" | "standard";
   page: number;
   evidence: "simulation" | "author_advice";
   /** Decided top-vs-low as a technical choice: overrides the carding agreement. */
