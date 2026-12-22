@@ -6,6 +6,9 @@ import type { ExplainRule, MsgRef } from "./explain.ts";
 export const PRINCIPLE_KEYS = [
   "principle.avoidSingletonK",
   "principle.avoidUnsupportedA",
+  "principle.avoidAQxxQueen",
+  "principle.avoidKingWithoutQ",
+  "principle.avoidAQJThird",
   "principle.avoidShortTrump",
   "principle.avoidDeclarersSuit",
   "principle.partnerSuit",
@@ -68,15 +71,19 @@ function hasAnyHonour(ranks: readonly Rank[]): boolean {
 
 /**
  * Always produces a concrete bridge principle takeaway for the problem,
- * preferring any matched book rule first, then a classic trap avoided when the
- * user missed the best lead, and otherwise the strategic reason behind the best lead.
+ * preferring any violated STD-* standard rule first, then any matched book rule,
+ * then a classic trap when the user missed the best lead, and otherwise why the best lead works.
  */
 export function derivePrinciple(a: Analysis, userCard: Card, isBest: boolean): PrincipleResult {
   const rules = a.explanation.rules;
   const bestCard = a.rate.bestCard;
   const bestSuit = bestCard[1] as Suit;
 
-  // Priority 1: a matched book rule that directly applies to the user's lead or the best lead.
+  // Priority 1: a violated standard rule takes precedence so anti-standard habits are always called out.
+  const stdAgainst = rules.find((r) => r.relation === "against" && r.ruleId.startsWith("STD-"));
+  if (stdAgainst) return { kind: "rule", rule: stdAgainst };
+
+  // Priority 2: a matched book rule that directly applies to the user's lead or the best lead.
   const directRule =
     rules.find((r) => r.relation === "supports" || r.relation === "against") ??
     rules.find((r) => r.cards.includes(bestCard)) ??
@@ -90,10 +97,19 @@ export function derivePrinciple(a: Analysis, userCard: Card, isBest: boolean): P
   const maxSuitLen = Math.max(...SUITS.map((s) => ranksInSuit(ctx.hand, s).length));
   const isSlam = ctx.levelClass === "small_slam" || ctx.levelClass === "grand_slam";
 
-  // Priority 2: classic trap when the user did not choose the best lead.
+  // Priority 3: classic trap when the user did not choose the best lead.
   if (!isBest) {
-    if (ctx.contractType === "suit" && userRanks.length === 1 && userCard[0] === "K") {
+    if (userCard[0] === "Q" && userRanks[0] === "A" && userRanks[1] === "Q" && !userRanks.includes("J") && userRanks.length >= 3) {
+      return { kind: "principle", msg: { key: "principle.avoidAQxxQueen", params: { card: userCard } } };
+    }
+    if (ctx.contractType === "suit" && userRanks.length === 1 && userCard[0] === "K" && !ctx.roles.partner.includes(userSuit)) {
       return { kind: "principle", msg: { key: "principle.avoidSingletonK", params: { card: userCard } } };
+    }
+    if (userCard[0] === "K" && userRanks[0] === "K" && !userRanks.includes("Q") && !ctx.roles.partner.includes(userSuit)) {
+      return { kind: "principle", msg: { key: "principle.avoidKingWithoutQ", params: { card: userCard } } };
+    }
+    if (userRanks.slice(0, 3).join("") === "AQJ" && userRanks.length === 3 && !ctx.roles.partner.includes(userSuit)) {
+      return { kind: "principle", msg: { key: "principle.avoidAQJThird", params: { card: userCard } } };
     }
     if (
       ctx.contractType === "suit" &&

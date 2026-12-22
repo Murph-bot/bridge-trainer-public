@@ -337,5 +337,634 @@
    "chapter": 0,
    "page": 0
   }
+ },
+ {
+  "id": "STD-001",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AQxx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "4th best",
+   "text": "Never lead the queen from AQxx (without the jack) against notrump."
+  },
+  "preference_over": [],
+  "weight": 1,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-002",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AQxx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "low",
+   "text": "Never lead the queen from AQxx (without the jack) against a suit contract."
+  },
+  "preference_over": [],
+  "weight": 1,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-003",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AQJx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "queen",
+   "text": "Against notrump, leading the queen from AQJx(x) (four or more cards) is standard."
+  },
+  "preference_over": [],
+  "weight": 0.8,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-004",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AQJ"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "low",
+   "text": "Against notrump, avoid leading from three-card AQJ unless partner bid the suit."
+  },
+  "preference_over": [],
+  "weight": 0.7,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-005",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AQJ"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "low",
+   "text": "Against a suit contract, avoid leading from three-card AQJ unless partner bid the suit."
+  },
+  "preference_over": [],
+  "weight": 0.7,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-006",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "Axx"
+    ],
+    "suit_role": "side_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "side_suit",
+   "card": "low",
+   "text": "Against a suit contract, never lead the ace without the king (except singleton A or partner's suit)."
+  },
+  "preference_over": [],
+  "weight": 1.2,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-007",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "Axxx"
+    ],
+    "suit_role": "side_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "side_suit",
+   "card": "low",
+   "text": "Against a suit contract, avoid leading from an unsupported ace suit (without the king) unless partner bid it."
+  },
+  "preference_over": [],
+  "weight": 0.6,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-008",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "Kxx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "4th best",
+   "text": "Against notrump, never lead the king without the queen (unless holding AK or partner bid the suit)."
+  },
+  "preference_over": [],
+  "weight": 1.1,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-009",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "Kxx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "low",
+   "text": "Against a suit contract, never lead the king without the queen (unless holding AK or partner bid the suit)."
+  },
+  "preference_over": [],
+  "weight": 1.1,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-010",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "Qxx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "4th best",
+   "text": "Against notrump, never lead an unsupported queen (without the jack) unless partner bid the suit."
+  },
+  "preference_over": [],
+  "weight": 0.9,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-011",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "Qxx"
+    ],
+    "suit_role": "any"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "any",
+   "card": "low",
+   "text": "Against a suit contract, never lead an unsupported queen (without the jack) unless partner bid the suit."
+  },
+  "preference_over": [],
+  "weight": 0.9,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-012",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "partner suit"
+    ],
+    "suit_role": "partner_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "partner_suit",
+   "card": "normal",
+   "text": "Against notrump, partner's bid suit is a strong default lead."
+  },
+  "preference_over": [],
+  "weight": 0.9,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-013",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "partner suit"
+    ],
+    "suit_role": "partner_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "partner_suit",
+   "card": "normal",
+   "text": "Against a suit contract, partner's bid suit is a strong default lead."
+  },
+  "preference_over": [],
+  "weight": 0.9,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-014",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AKx"
+    ],
+    "suit_role": "side_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "side_suit",
+   "card": "ace",
+   "text": "Against a suit contract, lead the ace from AKx(x) (three or more cards) — never underlead it."
+  },
+  "preference_over": [],
+  "weight": 0.8,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-015",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AK"
+    ],
+    "suit_role": "side_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "side_suit",
+   "card": "king",
+   "text": "From AK doubleton against a suit contract, always lead the king."
+  },
+  "preference_over": [],
+  "weight": 0.8,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-016",
+  "contract_type": "NT",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_NT"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "AK"
+    ],
+    "suit_role": "side_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "side_suit",
+   "card": "king",
+   "text": "From AK doubleton against notrump, always lead the king."
+  },
+  "preference_over": [],
+  "weight": 0.8,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
+ },
+ {
+  "id": "STD-017",
+  "contract_type": "suit",
+  "conditions": {
+   "level": "any",
+   "auction": {
+    "features": [
+     "any_suit"
+    ],
+    "sequences": []
+   },
+   "holding": {
+    "patterns": [
+     "KJx"
+    ],
+    "suit_role": "side_suit"
+   },
+   "hand_strength": "any",
+   "scoring": "both"
+  },
+  "recommendation": {
+   "lead_suit": "side_suit",
+   "card": "low",
+   "text": "Against a suit contract, avoid leading from a broken KJ(x) tenace (without the 10) unless partner bid it."
+  },
+  "preference_over": [],
+  "weight": 0.5,
+  "evidence": {
+   "type": "author_advice"
+  },
+  "source": {
+   "book": "Standard Leads",
+   "book_key": "standard",
+   "chapter": 0,
+   "page": 0
+  }
  }
 ]

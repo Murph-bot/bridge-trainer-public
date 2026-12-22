@@ -251,7 +251,6 @@ describe("acceptance: T11 card choice", () => {
     ["A8532", "3"],
     ["AJ10", "J"],
     ["AJ104", "J"],
-    ["AQJ", "Q"],
     ["AQJ5", "Q"],
     ["AQJ105", "Q"],
     ["A109", "T"],
@@ -261,13 +260,19 @@ describe("acceptance: T11 card choice", () => {
   ])("%s -> %s against NT", (holding, want) => {
     expect(card(holding, "NT")).toBe(want);
   });
-  it.each([
-    ["AQJ", "A"],
-    ["AJ10", "A"],
-    ["A109", "A"],
-    ["AKQ", "A"],
-  ])("%s -> %s against a suit (ace without king)", (holding, want) => {
-    expect(card(holding, "suit")).toBe(want);
+  it("AKQ leads A against a suit; bare A without K and 3-card AQJ return null from partnership table (avoid)", () => {
+    expect(card("AKQ", "suit")).toBe("A");
+    expect(agreedCard(tables, ["A", "Q", "J"], "suit", "IMP", "side")).toBeNull();
+    expect(agreedCard(tables, ["A", "J", "T"], "suit", "IMP", "side")).toBeNull();
+    expect(agreedCard(tables, ["A", "T", "9"], "suit", "IMP", "side")).toBeNull();
+    expect(agreedCard(tables, ["A", "Q", "J"], "NT", "IMP", "side")).toBeNull();
+    expect(agreedCard(tables, ["A", "Q", "J", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["Q"], source: "partnership" });
+    expect(agreedCard(tables, ["A", "Q", "5", "2"], "NT", "IMP", "side")).toMatchObject({ ranks: ["2"], source: "partnership" });
+    expect(agreedCard(tables, ["A", "7", "5", "2"], "suit", "IMP", "partner")).toMatchObject({ ranks: ["2"], source: "partnership" });
+    expect(agreedCard(tables, ["K", "4"], "suit", "IMP", "side")).toBeNull();
+    expect(agreedCard(tables, ["K", "4"], "NT", "IMP", "side")).toBeNull();
+    expect(agreedCard(tables, ["K", "4"], "suit", "IMP", "partner")).toMatchObject({ ranks: ["K"], source: "partnership" });
+    expect(agreedCard(tables, ["A"], "suit", "IMP", "side")).toMatchObject({ ranks: ["A"], source: "partnership" });
   });
   it("optional agreements are off unless a setting turns them on", () => {
     const row = (holding: string, type: "NT" | "suit", options?: { reverseAK: boolean; rusinow: boolean }) => agreedCard({ ...tables, options }, [...holding.replace("10", "T")] as Rank[], type, "IMP", "side")!.ranks.join("");
@@ -283,7 +288,7 @@ describe("acceptance: T11 card choice", () => {
   });
   it.each([
     ["AK", "suit", "K"],
-    ["AK", "NT", "A"],
+    ["AK", "NT", "K"],
     ["AK2", "suit", "A"],
     ["AK72", "suit", "A"],
     ["AK752", "suit", "A"],
@@ -291,14 +296,14 @@ describe("acceptance: T11 card choice", () => {
     ["AK2", "NT", "K"],
     ["AK72", "NT", "K"],
     ["AK752", "NT", "A"],
-    ["A2", "suit", "A"],
     ["KQ", "suit", "K"],
+    ["KQ", "NT", "K"],
   ])("G-LEAD-1: %s against %s -> %s", (holding, type, want) => {
     expect(card(holding, type as "NT" | "suit")).toBe(want);
   });
-  it("bare AK: K only against a suit; the generic doubleton row (top card) applies against NT because 'AK (3+ cards)' is length-qualified", () => {
+  it("AK doubleton always leads K in both suit and NT", () => {
     expect(card("AK", "suit")).toBe("K");
-    expect(card("AK", "NT")).toBe("A");
+    expect(card("AK", "NT")).toBe("K");
     expect(card("KQ", "NT")).toBe("K");
   });
   it.each(["AKx", "AKxx", "AKxxx", "AKxxxx"])("AK (3+ cards) means AK plus one or more cards: %s leads the A against a suit", (holding) => {
@@ -309,10 +314,80 @@ describe("acceptance: T11 card choice", () => {
     expect(card("KJ104", "NT")).toBe("J");
   });
   it("falls back to lead-card-choice.json when the partnership table has no row", () => {
-    expect(agreedCard(tables, ["A", "J", "9"], "suit", "IMP", "side")).toMatchObject({ ranks: ["A"], source: "partnership" });
+    expect(agreedCard(tables, ["A", "J", "9"], "suit", "IMP", "side")).toBeNull();
     expect(agreedCard({ partnership: [], book: tables.book }, ["K", "Q", "J", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["K"], source: "book" });
     expect(agreedCard({ partnership: [], book: tables.book }, ["A", "Q", "J", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["Q"], source: "book" });
     expect(agreedCard({ partnership: [], book: tables.book }, ["K", "J", "T", "4"], "suit", "IMP", "side")).toMatchObject({ ranks: ["J"], source: "book" });
     expect(agreedCard({ partnership: [], book: tables.book }, ["K", "T", "9", "4"], "NT", "IMP", "side")).toMatchObject({ ranks: ["T"], source: "book" });
+  });
+});
+
+describe("standard opening-lead rules (STD-001..STD-017)", () => {
+  const compiled = compileRules(LEAD_RULES, RULE_OVERLAYS);
+  const stdRules = compiled.filter((r) => r.rule.id.startsWith("STD-"));
+  const evalHand = (auction: string, hand: string, scoring: "IMP" | "MP" = "IMP") =>
+    evaluateRules(ctx(auction, "N", scoring, parseSymbolHand(hand)), compiled, LEAD_CONFIG.settings.evidenceFactor);
+  const hitOf = (ev: ReturnType<typeof evalHand>, id: string) => ev.hits.filter((h) => h.ruleId === id);
+
+  it("all 17 STD-* rules compile with full status and zero skipped", () => {
+    expect(stdRules).toHaveLength(17);
+    expect(stdRules.filter((r) => r.status === "full")).toHaveLength(17);
+    expect(coverage(compiled).skipped).toBe(0);
+  });
+
+  it("AQxx avoids Q (NT & suit); AQJx(x) in NT recommends Q; 3-card AQJ avoids suit unless partner bid it", () => {
+    const ntAQxx = evalHand("1N P 3N P P P", "AQ62 ♠ 873 ♥ 954 ♦ 732 ♣");
+    expect(hitOf(ntAQxx, "STD-001").map((h) => [h.kind, h.cards])).toEqual([["avoid", ["QS"]]]);
+    expect(hitOf(ntAQxx, "STD-003")).toEqual([]);
+
+    const suitAQxx = evalHand("1H P 4H P P P", "AQ62 ♠ 873 ♥ 954 ♦ 732 ♣");
+    expect(hitOf(suitAQxx, "STD-002").map((h) => [h.kind, h.cards])).toEqual([["avoid", ["QS"]]]);
+
+    const ntAQJx = evalHand("1N P 3N P P P", "AQJ2 ♠ 873 ♥ 954 ♦ 732 ♣");
+    expect(hitOf(ntAQJx, "STD-003").some((h) => h.kind === "recommend" && h.cards.includes("QS"))).toBe(true);
+    expect(hitOf(ntAQJx, "STD-004")).toEqual([]);
+
+    const ntAQJ3 = evalHand("1N P 3N P P P", "AQJ ♠ 8732 ♥ 954 ♦ 732 ♣");
+    expect(hitOf(ntAQJ3, "STD-004").map((h) => h.kind)).toEqual(["avoid"]);
+
+    const ntAQJ3Partner = evalHand("1S 2S 3N P P P", "AQJ ♠ 8732 ♥ 954 ♦ 732 ♣");
+    // In 1S-2S-3N, North opened 1S, East (partner) overcalled 2S -> partner bid spades!
+    expect(hitOf(ntAQJ3Partner, "STD-004")).toEqual([]);
+  });
+
+  it("suit contracts avoid A without K (except singleton A and partner's bid suit)", () => {
+    const bareA = evalHand("1H P 4H P P P", "A642 ♠ 873 ♥ 954 ♦ 73 ♣");
+    expect(hitOf(bareA, "STD-006").map((h) => [h.kind, h.cards])).toEqual([["avoid", ["AS"]]]);
+    expect(hitOf(bareA, "STD-007").map((h) => h.kind)).toEqual(["avoid"]);
+
+    const singA = evalHand("1H P 4H P P P", "A ♠ 8732 ♥ KQ95 ♦ 7632 ♣");
+    expect(hitOf(singA, "STD-006")).toEqual([]);
+    expect(hitOf(singA, "STD-007")).toEqual([]);
+
+    const partnerA = evalHand("1H P 2H 2S 4H P P P", "A642 ♠ 873 ♥ 954 ♦ 73 ♣");
+    expect(hitOf(partnerA, "STD-006")).toEqual([]);
+    expect(hitOf(partnerA, "STD-007")).toEqual([]);
+    expect(hitOf(partnerA, "STD-013").some((h) => h.kind === "recommend")).toBe(true);
+  });
+
+  it("avoids K without Q unless AK or partner's bid suit; AK doubleton leads K; AKx+ in suit leads A", () => {
+    const kWithoutQ = evalHand("1H P 4H P P P", "K4 ♠ 873 ♥ 9654 ♦ 7532 ♣");
+    expect(hitOf(kWithoutQ, "STD-009").map((h) => [h.kind, h.cards])).toEqual([["avoid", ["KS"]]]);
+
+    const kWithoutQPartner = evalHand("1H P 2H 2S 4H P P P", "K4 ♠ 873 ♥ 9654 ♦ 7532 ♣");
+    expect(hitOf(kWithoutQPartner, "STD-009")).toEqual([]);
+
+    const kq = evalHand("1H P 4H P P P", "KQ4 ♠ 873 ♥ 9654 ♦ 753 ♣");
+    expect(hitOf(kq, "STD-009")).toEqual([]);
+
+    const akDouble = evalHand("1H P 4H P P P", "AK ♠ 873 ♥ 9654 ♦ 7532 ♣");
+    expect(hitOf(akDouble, "STD-009")).toEqual([]);
+    expect(hitOf(akDouble, "STD-015").some((h) => h.kind === "recommend" && h.cards.includes("KS"))).toBe(true);
+
+    const akDoubleNt = evalHand("1N P 3N P P P", "AK ♠ 873 ♥ 9654 ♦ 7532 ♣");
+    expect(hitOf(akDoubleNt, "STD-016").some((h) => h.kind === "recommend" && h.cards.includes("KS"))).toBe(true);
+
+    const akx = evalHand("1H P 4H P P P", "AK4 ♠ 873 ♥ 9654 ♦ 753 ♣");
+    expect(hitOf(akx, "STD-014").some((h) => h.kind === "recommend" && h.cards.includes("AS"))).toBe(true);
   });
 });

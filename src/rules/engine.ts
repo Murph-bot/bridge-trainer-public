@@ -139,9 +139,15 @@ export function evaluateRules(ctx: LeadContext, compiled: readonly CompiledRule[
       const res = runMachine(machine, ctx);
       const matched = res.matched.filter((s) => usable.some((v) => v.suit === s));
       if (matched.length === 0) continue;
-      if (machine.negative) for (const c of cardsOf(matched, ["any"])) avoid.add(c);
-      else rec = cardsOf(matched, sel.kinds);
-      if (machine.avoid) for (const c of cardsOf(machine.avoid.target === "matched" ? matched : res.others, forScoring(machine.avoid.kinds, ctx.scoring))) if (!rec.has(c)) avoid.add(c);
+      if (machine.avoidOnly) {
+        const kinds = machine.avoid ? forScoring(machine.avoid.kinds, ctx.scoring) : (["any"] as CardKind[]);
+        const target = machine.avoid?.target === "others" ? res.others : matched;
+        for (const c of cardsOf(target, kinds)) avoid.add(c);
+      } else {
+        if (machine.negative) for (const c of cardsOf(matched, ["any"])) avoid.add(c);
+        else rec = cardsOf(matched, sel.kinds);
+        if (machine.avoid) for (const c of cardsOf(machine.avoid.target === "matched" ? matched : res.others, forScoring(machine.avoid.kinds, ctx.scoring))) if (!rec.has(c)) avoid.add(c);
+      }
     } else {
       for (const v of usable) if (cr.role!(v, ctx) && cr.holdings.some((h) => h.matches(v, ctx))) for (const k of sel.kinds) for (const card of pickCards(k, v)) rec.add(card);
     }

@@ -7,5 +7,311 @@
   "weight": "replaces weight; a number or {IMP, MP}",
   "technical": "the rule decides top-vs-low as a technical choice: it overrides the partnership card table and is judged card by card"
  },
- "rules": {}
+ "rules": {
+  "STD-001": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "headedBy": "AQ",
+     "lacks": [
+      "J"
+     ],
+     "minLen": 3
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "queen"
+     ]
+    }
+   }
+  },
+  "STD-002": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "headedBy": "AQ",
+     "lacks": [
+      "J"
+     ],
+     "minLen": 3
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "queen"
+     ]
+    }
+   }
+  },
+  "STD-003": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "headedBy": "AQJ",
+     "minLen": 4
+    },
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "ace",
+      "jack"
+     ]
+    }
+   },
+   "technical": true
+  },
+  "STD-004": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "headedBy": "AQJ",
+     "maxLen": 3,
+     "notRole": [
+      "partner_suit"
+     ]
+    },
+    "negative": true
+   }
+  },
+  "STD-005": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "headedBy": "AQJ",
+     "maxLen": 3,
+     "notRole": [
+      "partner_suit"
+     ]
+    },
+    "negative": true
+   }
+  },
+  "STD-006": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "side_suit"
+     ],
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "A",
+     "lacks": [
+      "K"
+     ],
+     "minLen": 2
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "ace"
+     ]
+    }
+   }
+  },
+  "STD-007": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "side_suit"
+     ],
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "A",
+     "lacks": [
+      "K"
+     ],
+     "minLen": 2
+    },
+    "negative": true
+   }
+  },
+  "STD-008": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "K",
+     "lacks": [
+      "Q"
+     ]
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "king"
+     ]
+    }
+   }
+  },
+  "STD-009": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "K",
+     "lacks": [
+      "Q"
+     ]
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "king"
+     ]
+    }
+   }
+  },
+  "STD-010": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "Q",
+     "lacks": [
+      "J"
+     ]
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "queen"
+     ]
+    }
+   }
+  },
+  "STD-011": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "Q",
+     "lacks": [
+      "J"
+     ]
+    },
+    "avoidOnly": true,
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "queen"
+     ]
+    }
+   }
+  },
+  "STD-012": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "partner_suit"
+     ]
+    }
+   }
+  },
+  "STD-013": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "partner_suit"
+     ]
+    }
+   }
+  },
+  "STD-014": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "side_suit"
+     ],
+     "headedBy": "AK",
+     "minLen": 3
+    },
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "low"
+     ]
+    }
+   },
+   "technical": true
+  },
+  "STD-015": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "side_suit"
+     ],
+     "headedBy": "AK",
+     "maxLen": 2
+    },
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "ace"
+     ]
+    }
+   },
+   "technical": true
+  },
+  "STD-016": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "side_suit"
+     ],
+     "headedBy": "AK",
+     "maxLen": 2
+    },
+    "avoid": {
+     "target": "matched",
+     "kinds": [
+      "ace"
+     ]
+    }
+   },
+   "technical": true
+  },
+  "STD-017": {
+   "machine": {
+    "kind": "suit",
+    "spec": {
+     "role": [
+      "side_suit"
+     ],
+     "notRole": [
+      "partner_suit"
+     ],
+     "headedBy": "KJ",
+     "lacks": [
+      "T"
+     ],
+     "minLen": 3
+    },
+    "negative": true
+   }
+  }
+ }
 }

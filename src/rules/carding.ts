@@ -123,9 +123,20 @@ export const NO_OPTIONS: CardingOptions = { reverseAK: false, rusinow: false };
 const RUSINOW: Record<string, Rank> = { AK: "K", KQ: "Q", QJ: "J" };
 
 /** Partnership card: first row (by order) whose contract type and holding fit; the card text up to the first comma/parenthesis. */
-export function partnershipCard(rows: readonly PartnershipRow[], ranks: readonly Rank[], type: ContractType, options: CardingOptions = NO_OPTIONS): AgreedCard | null {
+export function partnershipCard(
+  rows: readonly PartnershipRow[],
+  ranks: readonly Rank[],
+  type: ContractType,
+  options: CardingOptions = NO_OPTIONS,
+  role: SuitRole = "side",
+): AgreedCard | null {
   const top = ranks.slice(0, 2).join("");
   if (options.rusinow && RUSINOW[top]) return { ranks: [RUSINOW[top]!], source: "partnership", ref: "rusinow" };
+  if (role !== "partner") {
+    if (type === "suit" && ranks.length >= 2 && ranks[0] === "A" && ranks[1] !== "K") return null;
+    if (ranks.length === 2 && ranks[0] === "K" && ranks[1] !== "Q") return null;
+    if (ranks.length === 3 && ranks[0] === "A" && ranks[1] === "Q" && ranks[2] === "J") return null;
+  }
   const table = tableCard(rows, ranks, type);
   if (options.reverseAK && table && top === "AK" && table.ranks.length === 1 && (table.ranks[0] === "A" || table.ranks[0] === "K")) return { ...table, ranks: [table.ranks[0] === "A" ? "K" : "A"], ref: `${table.ref}, reversed` };
   return table;
@@ -228,7 +239,7 @@ export interface CardTables {
 
 /** Lead card of a suit holding: the partnership table, falling back to lead-card-choice.json (a book fallback never carries a penalty). */
 export function agreedCard(t: CardTables, ranks: readonly Rank[], type: ContractType, scoring: Scoring, role: SuitRole): AgreedCard | null {
-  return partnershipCard(t.partnership, ranks, type, t.options) ?? bookCard(t.book, ranks, type, scoring, role);
+  return partnershipCard(t.partnership, ranks, type, t.options, role) ?? bookCard(t.book, ranks, type, scoring, role);
 }
 
 export const cardOf = (r: Rank, s: Suit): Card => (r + s) as Card;

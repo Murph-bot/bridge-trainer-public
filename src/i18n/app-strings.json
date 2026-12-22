@@ -251,5 +251,11 @@
   "share.copied": { "en": "Copied!", "el": "Αντιγράφηκε!" },
   "share.banner": { "en": "Shared by OAMH · Try this opening-lead problem", "el": "Κοινοποιήθηκε από τον ΟΑΜΗ · Δοκιμάστε αυτή την αντάμ" },
   "share.textDaily": { "en": "Bridge Matey daily ({date}): {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey ημερήσιο ({date}): {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
-  "share.textRegular": { "en": "Bridge Matey: {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey: {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" }
+  "share.textRegular": { "en": "Bridge Matey: {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey: {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
+
+  "principle.avoidAQxxQueen": { "en": "Avoid leading the queen from AQxx without the jack ({card}); lead fourth best or pick another suit.", "el": "Μην παίζετε τη ντάμα από AQxx χωρίς βαλέ ({card})· προτιμήστε το 4ο φύλλο ή άλλο χρώμα." },
+  "principle.avoidKingWithoutQ": { "en": "Avoid leading the king ({card}) without the queen unless holding AK or partner bid the suit.", "el": "Μην παίζετε τον ρήγα ({card}) χωρίς ντάμα, εκτός αν έχετε AK ή δήλωσε το χρώμα ο συμπαίκτης." },
+  "principle.avoidAQJThird": { "en": "Avoid leading from three-card AQJ ({card}); with a fourth card (AQJx+) in notrump, leading the queen becomes standard.", "el": "Αποφύγετε να βγείτε από τρίφυλλο AQJ ({card})· με τέταρτο φύλλο (AQJx+) στα Χωρίς Ατού, η αντάμ ντάμα είναι στάνταρ." },
+  "res.standardWarning": { "en": "Standard lead warning ({card}): {rule}", "el": "Προειδοποίηση βασικού κανόνα ({card}): {rule}" },
+  "res.ddVsStandard": { "en": "Double-dummy best: {best} ({bestPct}%), but it breaks a standard lead rule. Best standard lead: {alt} ({altPct}%, {diffPct}% behind).", "el": "Με ανοιχτά φύλλα: {best} ({bestPct}%), αλλά παραβιάζει βασικό κανόνα αντάμ. Καλύτερη στάνταρ αντάμ: {alt} ({altPct}%, διαφορά {diffPct}%)." }
 }
