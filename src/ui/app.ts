@@ -14,7 +14,7 @@ import type { Scoring } from "../rules/types.ts";
 import { ALL_BIDS, checkAuction, checkProblem, legalCalls } from "./auction.ts";
 import type { ProblemCheck } from "./auction.ts";
 import { dailySeed, formatDailyLabel, formatProblemHash, localDateKey, parseProblemHash } from "./daily.ts";
-import { h, suited } from "./dom.ts";
+import { h, suited, suitClass } from "./dom.ts";
 import { callText, contractText, formatAuction, formatHand, gradeText, rankText, SUIT_SYMBOL, seatName, sideName, sortCards } from "./format.ts";
 import { generateProblem } from "./random.ts";
 import type { RandomProblem } from "./random.ts";
@@ -777,6 +777,9 @@ export function mountApp(root: HTMLElement): void {
       c.contract && c.leader
         ? h("p", { class: "headline", testid: "contract-line" }, suited(t("quiz.headline", { contract: contractText(c.contract), declarer: seatName(c.contract.declarer), leader: seatName(c.leader) })))
         : h("p", { class: "headline muted" }, t("input.noContract")),
+      ...(c.contract && c.leader
+        ? [h("p", { class: "goal-line", testid: "contract-goal" }, t("quiz.goal", { decl: c.contract.level + 6, def: 8 - c.contract.level }))]
+        : []),
       h("p", { class: "muted meta" }, dailyBadge, t("quiz.meta", { dealer: seatName(derived.dealer), vul: vulLabel, scoring: state.scoring === "IMP" ? t("unit.imp") : t("unit.mp") }), state.random ? "" : ` · ${t("quiz.custom")}`),
       auctionTable(),
     );
@@ -876,7 +879,7 @@ export function mountApp(root: HTMLElement): void {
     const legal = new Set(legalCalls(state.auction));
     const btn = (call: Call, cls = ""): HTMLElement =>
       h("button", { type: "button", class: `bid ${cls}`, testid: `bid-${call}`, disabled: !legal.has(call), onclick: () => setAuction([...state.auction, call], false) }, suited(callText(call)));
-    const levels = [1, 2, 3, 4, 5, 6, 7].map((l) => h("div", { class: "bid-row" }, ALL_BIDS.filter((b) => b[0] === String(l)).map((b) => btn(b, b[1] === "H" || b[1] === "D" ? "red" : ""))));
+    const levels = [1, 2, 3, 4, 5, 6, 7].map((l) => h("div", { class: "bid-row" }, ALL_BIDS.filter((b) => b[0] === String(l)).map((b) => btn(b, b[1] === "N" ? "" : suitClass(b[1] as Suit)))));
     return h(
       "div",
       { class: "bidbox" },
@@ -901,7 +904,7 @@ export function mountApp(root: HTMLElement): void {
         h(
           "div",
           { class: "picker-row" },
-          h("span", { class: `suit-label ${s === "H" || s === "D" ? "red" : "black"}` }, SUIT_SYMBOL[s]),
+          h("span", { class: `suit-label ${suitClass(s)}` }, SUIT_SYMBOL[s]),
           RANKS.map((r) => {
             const c = (r + s) as Card;
             const on = have.has(c);
@@ -924,11 +927,11 @@ export function mountApp(root: HTMLElement): void {
       return h(
         "div",
         { class: "hand-row" },
-        h("span", { class: `suit-label ${s === "H" || s === "D" ? "red" : "black"}`, title: t(`suit.${s}`) }, SUIT_SYMBOL[s]),
+        h("span", { class: `suit-label ${suitClass(s)}`, title: t(`suit.${s}`) }, SUIT_SYMBOL[s]),
         cards.length === 0
           ? h("span", { class: "muted" }, "—")
           : cards.map((c) =>
-              h("button", { type: "button", class: `card ${s === "H" || s === "D" ? "red" : "black"} ${state.userCard === c ? "selected" : ""}`, testid: `lead-${c}`, disabled: !ready, onclick: () => pickLead(c) }, h("span", { class: "rank" }, rankText(c[0] as never)), h("span", { class: "pip", "aria-hidden": "true" }, SUIT_SYMBOL[s])),
+              h("button", { type: "button", class: `card ${suitClass(s)} ${state.userCard === c ? "selected" : ""}`, testid: `lead-${c}`, disabled: !ready, onclick: () => pickLead(c) }, h("span", { class: "rank" }, rankText(c[0] as never)), h("span", { class: "pip", "aria-hidden": "true" }, SUIT_SYMBOL[s])),
             ),
       );
     });
@@ -1042,7 +1045,7 @@ export function mountApp(root: HTMLElement): void {
     slider = h("input", { type: "range", min: "0", max: "100", step: "5", testid: "weights-slider", oninput: () => { state.wDD = Number(slider.value) / 100; refreshControls(); if (problem() && cache?.key === dealKey()) evaluate(); } });
     progress = h("span", { class: "progress", testid: "progress" });
     rerunBtn = h("button", { type: "button", testid: "rerun-btn", onclick: () => evaluate(true) }, t("run.rerun"));
-    refineBtn = h("button", { type: "button", class: "primary", testid: "refine-btn", onclick: () => { const p = problem(); if (p) void start(p, DEALS_REFINED, cache?.key === dealKey() ? cache.solved : undefined); } }, t("run.refine", { n: DEALS_REFINED }));
+    refineBtn = h("button", { type: "button", class: "refine-btn", testid: "refine-btn", onclick: () => { const p = problem(); if (p) void start(p, DEALS_REFINED, cache?.key === dealKey() ? cache.solved : undefined); } }, t("run.refine", { n: DEALS_REFINED }));
     cancelBtn = h("button", { type: "button", testid: "cancel-btn", onclick: () => { controller?.abort(); } }, t("run.cancel"));
     resetWBtn = h("button", { type: "button", class: "link", testid: "weights-reset", onclick: () => { state.wDD = null; refreshControls(); evaluate(); } }, t("run.weightsReset"));
     dailyBtn = h("button", { type: "button", class: "daily-btn", testid: "daily-btn", onclick: () => loadDaily() }, t("daily.btn"));
@@ -1062,7 +1065,7 @@ export function mountApp(root: HTMLElement): void {
       container("themes", "div", "theme-bar"),
       container("headline", "div", "felt"),
       container("hand", "div", "hand-panel"),
-      h("div", { class: "row run-row" }, rerunBtn, refineBtn, cancelBtn, progress),
+      h("div", { class: "row run-row" }, refineBtn, cancelBtn, progress),
     );
     slot.themes.setAttribute("role", "group");
     slot.themes.setAttribute("aria-label", t("theme.label"));
@@ -1077,7 +1080,7 @@ export function mountApp(root: HTMLElement): void {
       h("details", { class: "picker-details" }, h("summary", {}, t("input.picker")), container("picker")),
       h("div", { class: "row" }, field(t("dealer"), dealerSelect), field(t("vulnerability"), vulSelect)),
       field(t("input.auctionText"), auctionInput, container("auctionErrors")),
-      h("details", { class: "picker-details", open: true }, h("summary", {}, t("input.bidBox")), container("bidBox")),
+      h("details", { class: "picker-details" }, h("summary", {}, t("input.bidBox")), container("bidBox")),
       container("contract"),
       h("div", { class: "row random" }, field(t("input.seed"), seedInput), h("button", { type: "button", testid: "seed-use-btn", onclick: () => loadRandom(Number(seedInput.value) >= 0 ? Math.floor(Number(seedInput.value)) : 1) }, t("input.useSeed"))),
       container("random"),
@@ -1090,6 +1093,7 @@ export function mountApp(root: HTMLElement): void {
       h("div", { class: "row" }, h("label", { class: "check" }, defeatBox, t("run.defeatOnly")), h("label", { class: "check" }, discBox, t("run.disciplined")), discNote),
       sliderRow,
       h("p", {}, sliderNote),
+      h("div", { class: "row" }, rerunBtn),
     );
     const progressPanel = h("section", { class: "panel progress-panel", testid: "progress-panel" }, h("h2", {}, t("progress.title")), container("progress"));
     const main = h("div", { class: "main-col" }, quiz, container("results"));

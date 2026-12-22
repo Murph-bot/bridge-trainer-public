@@ -76,6 +76,12 @@ try {
   ok(n >= 200, `deals analysed: ${n}`);
   ok(!forbidden.test(await page.locator("body").innerText()), "no forbidden words (results)");
   ok((await tid("verdict-band").count()) === 1, "verdict banner shown");
+  ok((await tid("contract-goal").count()) === 1 && ((await tid("contract-goal").textContent()) ?? "").includes("λεβέ"), "one-line contract goal shown");
+  ok((await tid("lead-table").locator("thead th").count()) === 4, "leads table has 4 clean columns (no clipped sR column)");
+  ok((await tid("fold-table").getAttribute("open")) === null, "desktop: leads table folds away by default");
+  ok((await tid("fold-why").getAttribute("open")) === null, "desktop: rules fold away by default");
+  ok((await tid("fold-trust").getAttribute("open")) === null, "desktop: trust details fold away by default");
+  ok((await tid("standard-warning").count()) === 0, "standard warning merged cleanly into principle box (no duplicate)");
   ok((await tid("trust").count()) === 1, "how-this-verdict-was-reached box shown");
   ok((await tid("next-btn").count()) === 1, "next problem button under the result");
   ok((await tid("progress-summary").count()) === 1 && ((await tid("progress-summary").textContent()) ?? "").includes("/10"), "progress panel records the problem as /10 grade");
