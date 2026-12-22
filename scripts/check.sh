@@ -9,11 +9,16 @@ step() {
   "$@" || failed+=("$name")
 }
 
-if [ ! -d node_modules ]; then
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
   echo "==> install"
   npm ci --no-audit --no-fund || exit 1
 fi
 
+no_private_data() {
+  [ -z "$(git ls-files data/private)" ]
+}
+
+step "no private book data" no_private_data
 step "typecheck" npm run typecheck
 step "test" npm test
 step "build" npm run build
