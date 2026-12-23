@@ -107,6 +107,7 @@ try {
   await tid("next-btn").click();
   ok((await tid("results").count()) === 0, "next problem clears the result");
   // A fixed problem: each extra auction round pushes the hand 32px down, so a random one failed by luck.
+  if (!(await tid("seed-input").isVisible())) await tid("editor-toggle").click();
   await tid("seed-input").fill("1");
   await tid("seed-use-btn").click();
   await page.setViewportSize({ width: 390, height: 844 });
