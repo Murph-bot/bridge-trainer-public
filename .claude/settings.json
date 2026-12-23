@@ -51,7 +51,11 @@
       "Bash(git push *--delete*)",
       "Bash(git branch -D *)",
       "Bash(vercel *)",
-      "Bash(npx vercel *)"
+      "Bash(npx vercel*)",
+      "Bash(npx -y vercel*)",
+      "Bash(npx --yes vercel*)",
+      "Bash(npm exec *vercel*)",
+      "Bash(*.bin/vercel *)"
     ]
   }
 }
