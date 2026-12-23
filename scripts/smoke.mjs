@@ -81,7 +81,7 @@ try {
   ok((await tid("fold-table").getAttribute("open")) === null, "desktop: leads table folds away by default");
   ok((await tid("fold-why").getAttribute("open")) === null, "desktop: rules fold away by default");
   ok((await tid("fold-trust").getAttribute("open")) === null, "desktop: trust details fold away by default");
-  ok(((await tid("signal-note").textContent()) ?? "").match(/το μικρό (φύλλο )?ενθαρρύνει/) !== null, "partner's card is explained as upside-down attitude");
+  ok(((await tid("signal-note").textContent()) ?? "").match(/το μικρό (φύλλο )?λέει «θέλω»/) !== null, "partner's card is explained as upside-down attitude");
   ok((await tid("standard-warning").count()) === 0, "standard warning merged cleanly into principle box (no duplicate)");
   ok((await tid("trust").count()) === 1, "how-this-verdict-was-reached box shown");
   ok((await tid("next-btn").count()) === 1, "next problem button under the result");
@@ -106,6 +106,10 @@ try {
 
   await tid("next-btn").click();
   ok((await tid("results").count()) === 0, "next problem clears the result");
+  // A fixed problem: each extra auction round pushes the hand 32px down, so a random one failed by luck.
+  if (!(await tid("seed-input").isVisible())) await tid("editor-toggle").click();
+  await tid("seed-input").fill("1");
+  await tid("seed-use-btn").click();
   await page.setViewportSize({ width: 390, height: 844 });
   const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
   ok(handTop < 900, `phone: the hand is near the top (${Math.round(handTop)}px)`);

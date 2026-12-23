@@ -23,7 +23,7 @@ describe("upside-down signals: what partner's card means after the lead", () => 
     const sig = signal("1N P 3N P P P", "KS");
     expect(sig).toEqual({ key: "explain.signal.ntKing" });
     expect(text(sig?.key, "en")).toBe("Against notrump the king asks partner for attitude. Upside-down: a low card encourages, a high card discourages.");
-    expect(text(sig?.key, "el")).toBe("Εναντίον Χωρίς Ατού ο ρήγας ζητά από τον συμπαίκτη ενθάρρυνση ή αποθάρρυνση. Ανάποδα: το μικρό φύλλο ενθαρρύνει, το μεγάλο αποθαρρύνει.");
+    expect(text(sig?.key, "el")).toBe("Εναντίον Χωρίς Ατού ο ρήγας ρωτά τον συμπαίκτη αν θέλει το χρώμα. Ανάποδα: το μικρό φύλλο λέει «θέλω», το μεγάλο «δεν θέλω».");
   });
   it("partner reads any notrump ace the same way, even when the leader has no king", () => {
     const bareAce = { ...ctx("1N P 3N P P P"), hand: parseSymbolHand("A972 ♠ 9863 ♥ 1052 ♦ 84 ♣") };
@@ -38,7 +38,7 @@ describe("upside-down signals: what partner's card means after the lead", () => 
     const sig = signal(auction, card);
     expect(sig).toEqual({ key: "explain.signal.attitude" });
     expect(text(sig?.key, "en")).toBe("If partner is not trying to win the trick, their card is upside-down attitude: low encourages, high discourages.");
-    expect(text(sig?.key, "el")).toBe("Αν ο συμπαίκτης δεν προσπαθεί να πάρει τη λεβέ, το φύλλο του είναι ανάποδο σινιάλο: το μικρό ενθαρρύνει, το μεγάλο αποθαρρύνει.");
+    expect(text(sig?.key, "el")).toBe("Αν ο συμπαίκτης δεν προσπαθεί να πάρει τη λεβέ, το φύλλο του είναι ανάποδο σινιάλο: το μικρό λέει «θέλω», το μεγάλο «δεν θέλω».");
   });
   it("a trump lead has no attitude signal", () => {
     expect(signal("1S P 4S P P P", "AS")).toBeNull();

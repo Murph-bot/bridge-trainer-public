@@ -304,9 +304,9 @@
   {
    "key": "vul.all",
    "en": "Both vulnerable",
-   "el": "Όλοι",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Όλοι στην 2η",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "vul.NS",
@@ -431,8 +431,8 @@
   {
    "key": "matchpoint",
    "en": "Matchpoint",
-   "el": "Βαθμός Αγώνα (Matchpoint)",
-   "source": "ΔΚΑΜ 2017 definitions (laws-db/clauses.jsonl, Law 'Definitions')",
+   "el": "Matchpoints",
+   "source": "Sotirios confirmation 2026-12-23",
    "verified": true
   },
   {
@@ -459,16 +459,16 @@
   {
    "key": "forcing",
    "en": "Forcing",
-   "el": "Υποχρεωτική",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Φόρσινγκ",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "balanced",
    "en": "Balanced",
-   "el": "Ισοκατανεμημένο",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Ομαλό",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "singleton",
@@ -488,37 +488,37 @@
   {
    "key": "doubleDummy",
    "en": "Double dummy",
-   "el": "Ανοιχτά φύλλα",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Double dummy",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "defeatProbability",
    "en": "Probability of defeating the contract",
-   "el": "Πιθανότητα να πέσει το συμβόλαιο",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Πιθανότητα να μπει μέσα το συμβόλαιο",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "signal.attitude",
    "en": "Attitude signal",
-   "el": "Σήμα ενθάρρυνσης",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Σινιάλο «θέλω / δεν θέλω»",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "signal.count",
    "en": "Count signal",
-   "el": "Σήμα μετρήματος",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Σινιάλο μετρήματος",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "signal.preference",
    "en": "Suit preference",
-   "el": "Σήμα προτίμησης",
-   "source": "unverified: common usage, not found in workspace sources",
-   "verified": false
+   "el": "Σινιάλο προτίμησης",
+   "source": "Sotirios confirmation 2026-12-23",
+   "verified": true
   },
   {
    "key": "leadRating",
