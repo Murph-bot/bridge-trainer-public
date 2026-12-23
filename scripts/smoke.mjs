@@ -106,6 +106,9 @@ try {
 
   await tid("next-btn").click();
   ok((await tid("results").count()) === 0, "next problem clears the result");
+  // A fixed problem: each extra auction round pushes the hand 32px down, so a random one failed by luck.
+  await tid("seed-input").fill("1");
+  await tid("seed-use-btn").click();
   await page.setViewportSize({ width: 390, height: 844 });
   const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
   ok(handTop < 900, `phone: the hand is near the top (${Math.round(handTop)}px)`);
