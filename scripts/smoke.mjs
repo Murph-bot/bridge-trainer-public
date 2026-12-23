@@ -81,7 +81,7 @@ try {
   ok((await tid("fold-table").getAttribute("open")) === null, "desktop: leads table folds away by default");
   ok((await tid("fold-why").getAttribute("open")) === null, "desktop: rules fold away by default");
   ok((await tid("fold-trust").getAttribute("open")) === null, "desktop: trust details fold away by default");
-  ok(((await tid("signal-note").textContent()) ?? "").match(/το μικρό (φύλλο )?ενθαρρύνει/) !== null, "partner's card is explained as upside-down attitude");
+  ok(((await tid("signal-note").textContent()) ?? "").match(/το μικρό (φύλλο )?λέει «θέλω»/) !== null, "partner's card is explained as upside-down attitude");
   ok((await tid("standard-warning").count()) === 0, "standard warning merged cleanly into principle box (no duplicate)");
   ok((await tid("trust").count()) === 1, "how-this-verdict-was-reached box shown");
   ok((await tid("next-btn").count()) === 1, "next problem button under the result");
