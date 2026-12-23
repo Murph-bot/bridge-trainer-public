@@ -970,7 +970,7 @@ def carding(profile):
         "spotLeads": {"hiX": {"suit": "xXx(x), 10xxx (2nd)", "nt": "xXx(x)"}, "loX": {"suit": "HxX (3rd), HxxX (4th)", "nt": "HxX (3rd), HxxX (4th)"}},
         "signals": {"suit": {"partnersLead": ["attitude", "count"], "declarersLead": ["count", "preference"], "discards": ["attitude", "preference"]},
                     "nt": {"partnersLead": ["attitude", "preference", "count"], "declarersLead": ["count", "preference"], "discards": ["attitude", "preference"]},
-                    "lowEncourages": True},
+                    "lowEncourages": True, "lowHighEven": True},
         "leadDirecting": ["Lightner double of slam", "lead-directing doubles of artificial bids",
                           "advancer's redouble = A or K in partner's suit", "after our overcall is doubled, XX = A or K"],
         "cardChoiceTable": [
