@@ -97,6 +97,18 @@ export interface PartnershipRow {
   card: string;
 }
 
+/** How third hand's card reads: true/true is upside-down count and attitude. */
+export interface SignalStyle {
+  lowEncourages: boolean;
+  lowHighEven: boolean;
+}
+
+export function parseSignalStyle(raw: unknown): SignalStyle {
+  const s = isObj(raw) ? raw.signals : undefined;
+  if (!isObj(s) || typeof s.lowEncourages !== "boolean" || typeof s.lowHighEven !== "boolean") throw new Error("carding.signals missing");
+  return { lowEncourages: s.lowEncourages, lowHighEven: s.lowHighEven };
+}
+
 export function parsePartnershipTable(raw: unknown): PartnershipRow[] {
   const t = isObj(raw) ? raw.cardChoiceTable : undefined;
   if (!Array.isArray(t)) throw new Error("carding.cardChoiceTable missing");

@@ -1,7 +1,9 @@
 import type { Card } from "../engine/types.ts";
 import type { RateResult } from "../scoring/rate.ts";
 import type { DecisionInfo } from "../scoring/rate-new.ts";
+import type { SignalStyle } from "../rules/carding.ts";
 import type { LeadContext, RuleHit } from "../rules/types.ts";
+import { PARTNERSHIP_SIGNALS } from "./data.ts";
 
 /** An i18n key plus its parameters; the UI renders it in Greek or English. */
 export interface MsgRef {
@@ -53,12 +55,15 @@ const pct = (x: number): number => Math.round(x * 1000) / 10;
 const trunc = (x: number): number => Math.round(x * 100) / 100;
 export const FEW_DEALS = 200;
 
-export function leadSignal(ctx: LeadContext, userCard: Card): MsgRef | null {
+export function leadSignal(ctx: LeadContext, userCard: Card, style: SignalStyle): MsgRef | null {
+  const rank = userCard[0];
   const suit = userCard[1];
+  if (suit === ctx.trump) return null;
   const hasAK = ["A", "K"].every((r) => ctx.hand.includes((r + suit) as Card));
-  if (ctx.contractType !== "NT" || !hasAK) return null;
-  if (userCard[0] === "A") return { key: "explain.signal.ntAce" };
-  return userCard[0] === "K" ? { key: "explain.signal.ntKing" } : null;
+  const honourAsks = ctx.contractType === "NT" && hasAK;
+  if (honourAsks && rank === "A") return style.lowHighEven ? { key: "explain.signal.ntAce" } : null;
+  if (!style.lowEncourages) return null;
+  return { key: honourAsks && rank === "K" ? "explain.signal.ntKing" : "explain.signal.attitude" };
 }
 
 export function buildExplanation(
@@ -116,7 +121,7 @@ export function buildExplanation(
     best: { key: "explain.best", params: { card: rate.bestCard, user: userCard, pDefPct: pct(rate.pDefBest), eDef: trunc(rate.eDefBest), loss: trunc(rate.lossUser), unit } },
     rules,
     cardAdvice: agreed.applied && agreed.agreedCard ? { key: "explain.card.wrongCard", params: { card: userCard, agreed: agreed.agreedCard, source: agreed.agreed?.source ?? "partnership" } } : null,
-    signal: leadSignal(ctx, userCard),
+    signal: leadSignal(ctx, userCard, PARTNERSHIP_SIGNALS),
     biases: rate.biases.map((b) => ({ key: `explain.bias.${b.id}`, params: { pdefPoints: b.pdefPoints, edefTricks: b.edefTricks } })),
     notes,
     weights,
@@ -127,7 +132,7 @@ export function buildExplanation(
 export const EXPLAIN_KEYS = [
   "explain.verdict.best", "explain.verdict.equalBest", "explain.verdict.close", "explain.verdict.mid", "explain.verdict.worse",
   "explain.verdict.ddBest", "explain.verdict.noiseRule", "explain.verdict.noiseBehind", "explain.verdict.noiseTie",
-  "explain.defeat", "explain.best", "explain.card.wrongCard", "explain.signal.ntAce", "explain.signal.ntKing",
+  "explain.defeat", "explain.best", "explain.card.wrongCard", "explain.signal.ntAce", "explain.signal.ntKing", "explain.signal.attitude",
   "explain.bias.B1", "explain.bias.B3", "explain.bias.B4", "explain.bias.B5",
   "explain.note.fewDeals", "explain.note.timedOut", "explain.note.relaxed", "explain.note.unmatchedCalls", "explain.note.sample",
   "explain.note.adaptive", "explain.note.capped",

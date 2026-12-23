@@ -34944,7 +34944,8 @@
           "preference"
         ]
       },
-      "lowEncourages": true
+      "lowEncourages": true,
+      "lowHighEven": true
     },
     "leadDirecting": [
       "Lightner double of slam",
