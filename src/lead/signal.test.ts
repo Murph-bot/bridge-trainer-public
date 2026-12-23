@@ -25,6 +25,10 @@ describe("upside-down signals: what partner's card means after the lead", () => 
     expect(text(sig?.key, "en")).toBe("Against notrump the king asks partner for attitude. Upside-down: a low card encourages, a high card discourages.");
     expect(text(sig?.key, "el")).toBe("Εναντίον Χωρίς Ατού ο ρήγας ζητά από τον συμπαίκτη ενθάρρυνση ή αποθάρρυνση. Ανάποδα: το μικρό φύλλο ενθαρρύνει, το μεγάλο αποθαρρύνει.");
   });
+  it("partner reads any notrump ace the same way, even when the leader has no king", () => {
+    const bareAce = { ...ctx("1N P 3N P P P"), hand: parseSymbolHand("A972 ♠ 9863 ♥ 1052 ♦ 84 ♣") };
+    expect(leadSignal(bareAce, "AS" as Card, PARTNERSHIP_SIGNALS)).toEqual({ key: "explain.signal.ntAce" });
+  });
   it.each([
     ["1S P 4S P P P", "9H"],
     ["1N P 3N P P P", "9H"],

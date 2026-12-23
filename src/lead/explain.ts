@@ -59,11 +59,10 @@ export function leadSignal(ctx: LeadContext, userCard: Card, style: SignalStyle)
   const rank = userCard[0];
   const suit = userCard[1];
   if (suit === ctx.trump) return null;
-  const hasAK = ["A", "K"].every((r) => ctx.hand.includes((r + suit) as Card));
-  const honourAsks = ctx.contractType === "NT" && hasAK;
-  if (honourAsks && rank === "A") return style.lowHighEven ? { key: "explain.signal.ntAce" } : null;
+  const isNt = ctx.contractType === "NT";
+  if (isNt && rank === "A") return style.lowHighEven ? { key: "explain.signal.ntAce" } : null;
   if (!style.lowEncourages) return null;
-  return { key: honourAsks && rank === "K" ? "explain.signal.ntKing" : "explain.signal.attitude" };
+  return { key: isNt && rank === "K" ? "explain.signal.ntKing" : "explain.signal.attitude" };
 }
 
 export function buildExplanation(
