@@ -96,7 +96,7 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
       add(quiet.some((s) => order(`3${s}`) > order(lastBid!.call)), "long major never bid");
       add(h.hcp >= 11 && !sameSide(lastBid!.seat, seat) && order(lastBid!.call) < order("3N"), "opening values sold out");
     }
-    if (call === "P" && lastBid && !sameSide(lastBid.seat, seat) && mine.length === 1 && mine[0]!.call[0] === "1" && mine[0]!.call[1] !== "N" && !partner.some((c) => isBid(c.call))) {
+    if (call === "P" && lastBid && !sameSide(lastBid.seat, seat) && mine.length === 1 && mine[0]!.call[0] === "1" && mine[0]!.call[1] !== "N") {
       const s = mine[0]!.call[1] as Suit;
       add(h.len[s] >= 7 && h.hcp >= 8 && order(`3${s}`) > order(lastBid.call), "seven-card suit bid only once");
     }

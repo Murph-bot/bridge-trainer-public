@@ -113,6 +113,7 @@ describe("doubles", () => {
     expect(of("S", "1C 1D X P 1H P P P")).toContain("negative double without the major");
     const long = h("82 ♠ T8 ♥ A2 ♦ AKQJ876 ♣", "AKJ94 ♠ 765 ♥ K95 ♦ 32 ♣", "765 ♠ KQ94 ♥ QJT3 ♦ T9 ♣", "QT3 ♠ AJ32 ♥ 8764 ♦ 54 ♣");
     expect(auditAuction({ deal: long, dealer: "N", auction: calls("1C 1S X 2S P P P") })).toContain("seven-card suit bid only once");
+    expect(auditAuction({ deal: long, dealer: "N", auction: calls("1C 1S 2H 2S P P P") })).toContain("seven-card suit bid only once");
     const short = h("- ♠ T853 ♥ AKQ86 ♦ QJ73 ♣", "AKJ94 ♠ A7 ♥ T95 ♦ T42 ♣", "765 ♠ KQ94 ♥ J32 ♦ K96 ♣", "QT832 ♠ J62 ♥ 74 ♦ A85 ♣");
     expect(auditAuction({ deal: short, dealer: "N", auction: calls("1D 1S X 3S P P P") })).toContain("fit and shortage passed");
   });
