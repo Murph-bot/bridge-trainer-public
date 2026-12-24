@@ -39,10 +39,17 @@ describe("the suggested lead is one that students learn", () => {
     ["ace from ace-king", "AK74 ♠ 62 ♥ J853 ♦ Q94 ♣", "1H P 2H P 4H P P P", "S", ["3D", "4C", "AS"]],
     ["the other major that the Stayman bidder showed is not unbid", "J653 ♠ J974 ♥ QT2 ♦ Q2 ♣", "1N P 2C P 2H P 3N P P P", "S", ["2D"]],
     ["the ace, never a small card under it, in partner's suit", "A843 ♠ 63 ♥ T7532 ♦ 85 ♣", "1S 2H P 4H P P P", "E", ["7D", "8C", "AS"]],
+    ["the major that their negative double showed is not unbid", "KJ864 ♠ Q93 ♥ K72 ♦ 94 ♣", "1D 1S X P 2C P P P", "S", ["6S", "9C", "2D"]],
     ["the king of our own suit after they cue bid it", "J54 ♠ A96 ♥ QT ♦ KQ874 ♣", "P 1C 2C P 2H P P P", "S", ["4S", "KC"]],
     ["a quiet lead against 6NT", "K85 ♠ QT4 ♥ 98632 ♦ 74 ♣", "2N P 6N P P P", "S", ["7C", "8D"]],
     ["the unbid suit against 3NT", "AT87 ♠ Q93 ♥ A64 ♦ 863 ♣", "1S P 2C P 2D P 3N P P P", "N", ["3H", "6C"]],
   ];
+  it("the suit that partner asked for by doubling Stayman or a transfer comes first", () => {
+    const rated = (auction: string) => rate(problem("K85 ♠ T642 ♥ 753 ♦ J84 ♣", auction, "S"), () => false).rated;
+    expect(rated("1N P 2C X 2D P 3N P P P").bestCard[1]).toBe("C");
+    expect(rated("1N P 2D X 2H P 2N P 3N P P P").bestCard[1]).toBe("D");
+    expect(rated("1N P 2C P 2D P 3N P P P").bestCard[1]).toBe("H");
+  });
   it.each(cases)("%s", (_name, hand, auction, dealer, allowed) => {
     expect(possibleBest(problem(hand, auction, dealer)).filter((c) => !allowed.includes(c))).toEqual([]);
   });

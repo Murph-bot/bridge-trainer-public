@@ -1,5 +1,6 @@
 import { finalContract, isBid, sameSide, seatAfter } from "../engine/contract.ts";
 import { analyse, featureHolds, shapeClass } from "../engine/hand.ts";
+import { doubleKind, order } from "../engine/doubles.ts";
 import { POINTS } from "../engine/teaching.ts";
 import type { HandInfo } from "../engine/hand.ts";
 import { SEATS, SUITS } from "../engine/types.ts";
@@ -62,6 +63,50 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
       if (call === "1N" && theirs.length === 1 && i === opening.i + 1) add(!balanced(h) || h.hcp < 15 || h.hcp > 18 || !holds(h, `stopper:${theirs[0]!.call[1]}`), "bad 1NT overcall");
       if (call === "P" && i === opening.i + 1 && lastBid!.call[0] === "1") add(h.hcp >= 17, "very strong hand passed");
     }
+    // A double, and the first bid that answers it.
+    const unbid = SUITS.filter((s) => !before.some((c) => c.call[1] === s));
+    if (call === "X") {
+      const kind = doubleKind(auction, i);
+      const theirSuit = lastBid!.call[1] as Suit;
+      const passedOut = before.slice(-2).every((c) => c.call === "P");
+      add(kind === null, "double without a clear meaning");
+      if (kind === "takeout") {
+        add(h.hcp < (passedOut ? 9 : 12), "takeout double too weak");
+        add(h.hcp < 17 && (h.len[theirSuit] > (passedOut ? 3 : 2) || unbid.some((s) => h.len[s] < 3)), "takeout double without the shape");
+        add(h.hcp < 17 && unbid.some((s) => (s === "S" || s === "H") && h.len[s] >= 5), "double instead of a five-card major");
+      }
+      if (kind === "negative") add(h.hcp < (lastBid!.call[0] === "1" ? 6 : 8) || !unbid.every((s) => (s !== "S" && s !== "H") || h.len[s] >= 4), "negative double without the major");
+      if (kind === "penalty") add(h.hcp < 15, "penalty double too weak");
+      if (kind === "lead") add(h.len[theirSuit] < 4 || !holds(h, `goodSuit:${theirSuit}`), "lead-directing double on a poor suit");
+    }
+    const asked = i >= 2 ? doubleKind(auction, i - 2) : null;
+    if (asked === "takeout" && call === "P" && auction[i - 1] === "P") {
+      const theirSuit = lastBid!.call[1] as Suit;
+      add(h.len[theirSuit] < 5 || !holds(h, `goodSuit:${theirSuit}`), "takeout double passed");
+    }
+    if ((asked === "takeout" || asked === "negative") && isBid(call) && call[1] !== "N" && unbid.includes(call[1] as Suit)) {
+      const s = call[1] as Suit;
+      add(h.len[s] < 4, "short suit after partner's double");
+      const jump = order(call) - order(lastBid!.call) > 5;
+      add(asked === "takeout" && jump && h.hcp < 9 && !(Number(call[0]) >= 4 && h.len[s] >= 5), "jump without the points");
+      add(asked === "takeout" && !jump && h.hcp >= 12 && Number(call[0]) <= 2, "strong hand answered low");
+    }
+    if (call === "P" && i >= 4 && doubleKind(auction, i - 4) === "negative") {
+      const quiet = SUITS.filter((s) => (s === "S" || s === "H") && unbid.includes(s) && h.len[s] >= 6);
+      add(quiet.some((s) => order(`3${s}`) > order(lastBid!.call)), "long major never bid");
+      add(h.hcp >= 11 && !sameSide(lastBid!.seat, seat) && order(lastBid!.call) < order("3N"), "opening values sold out");
+    }
+    if (call === "P" && lastBid && !sameSide(lastBid.seat, seat) && mine.length === 1 && mine[0]!.call[0] === "1" && mine[0]!.call[1] !== "N") {
+      const s = mine[0]!.call[1] as Suit;
+      add(h.len[s] >= 7 && h.hcp >= 8 && order(`3${s}`) > order(lastBid.call), "seven-card suit bid only once");
+    }
+    if (call === "P" && asked === "negative" && auction[i - 1] !== "P") {
+      const their = theirs.findLast((c) => isBid(c.call))!.call[1] as Suit;
+      const majors = SUITS.filter((s) => (s === "S" || s === "H") && unbid.includes(s) && h.len[s] >= 4);
+      const cheap = majors.some((s) => order(`3${s}`) > order(lastBid!.call));
+      const game = majors.some((s) => order(`4${s}`) > order(lastBid!.call)) && (h.hcp >= 14 || h.len[their] === 0);
+      add(h.len[their] <= 1 && (cheap || game), "fit and shortage passed");
+    }
     // Responding to partner's one-level suit opening.
     if (partner.length === 1 && mine.length === 0 && theirs.length === 0 && partner[0]!.call[0] === "1" && partner[0]!.call[1] !== "N") {
       const s = partner[0]!.call[1] as Suit;
@@ -94,7 +139,8 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
     const end = bids.at(-1)!;
     const passer = seatAfter(end.seat, 2);
     const max = passer !== opening.seat ? 7 : opening.call === "1N" ? 16 : 13;
-    return fit < 9 && info[passer].hcp <= max;
+    // An 18-point hand that knows of a trump fit bids the game itself.
+    return fit < 9 && info[passer].hcp <= max && !(strain !== "N" && info[end.seat].hcp >= 18);
   };
   const preempted = oLevel >= 2 && oStrain !== "N" && !(oLevel === 2 && oStrain === "C") && sameSide(opening.seat, contract.declarer);
   add(!game && hcp >= POINTS.game && !(hcp === POINTS.game && stoppedOnMinimum()), "missed game");

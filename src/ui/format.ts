@@ -36,7 +36,11 @@ export function formatHand(cards: readonly Card[]): string {
 
 export const formatAuction = (auction: readonly Call[]): string => auction.join(" ");
 
-export const contractText = (c: Contract): string => callText(`${c.level}${c.strain}` as Call) + c.doubled;
+/** "3NT", "1NT doubled"; the glossary writes "Doubled (contract)". */
+export function contractText(c: Contract): string {
+  const doubled = c.doubled ? ` ${t(c.doubled === "X" ? "doubled" : "redoubled").replace(/ \(.*/, "").toLowerCase()}` : "";
+  return callText(`${c.level}${c.strain}` as Call) + doubled;
+}
 
 /** "♠A7 ♥J8763 ♦QJ54 ♣93" (a void is "♠—"), for showing a whole hand in one line. */
 export function handText(cards: readonly Card[]): string {

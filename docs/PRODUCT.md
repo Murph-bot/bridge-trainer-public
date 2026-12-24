@@ -15,7 +15,7 @@ Greek comes first and English is complete.
 1. **The verdict is right.** Only leads that a teacher would call normal can be suggested, and exact
    analysis of many deals decides which of them is best. Lead rules settle near-ties.
 2. **The bidding is sound.** Every generated auction passes a check of the cards behind it, because students copy what they
-   see.
+   see. Doubles are the ones students learn: takeout, negative, of 1NT, and of Stayman or a transfer to ask for the lead.
 3. **The quiz comes first.** The site opens on a problem, not on a menu or an explanation.
 4. **A reason, not only a grade.** The answer says why in words a club player uses.
 5. **Honest limits.** The About text says what the analysis can't judge and how it was checked.
