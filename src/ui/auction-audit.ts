@@ -94,6 +94,18 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
     if (call === "P" && i >= 4 && doubleKind(auction, i - 4) === "negative") {
       const quiet = SUITS.filter((s) => (s === "S" || s === "H") && unbid.includes(s) && h.len[s] >= 6);
       add(quiet.some((s) => order(`3${s}`) > order(lastBid!.call)), "long major never bid");
+      add(h.hcp >= 11 && !sameSide(lastBid!.seat, seat) && order(lastBid!.call) < order("3N"), "opening values sold out");
+    }
+    if (call === "P" && lastBid && !sameSide(lastBid.seat, seat) && mine.length === 1 && mine[0]!.call[0] === "1" && mine[0]!.call[1] !== "N" && !partner.some((c) => isBid(c.call))) {
+      const s = mine[0]!.call[1] as Suit;
+      add(h.len[s] >= 7 && h.hcp >= 8 && order(`3${s}`) > order(lastBid.call), "seven-card suit bid only once");
+    }
+    if (call === "P" && asked === "negative" && auction[i - 1] !== "P") {
+      const their = theirs.findLast((c) => isBid(c.call))!.call[1] as Suit;
+      const majors = SUITS.filter((s) => (s === "S" || s === "H") && unbid.includes(s) && h.len[s] >= 4);
+      const cheap = majors.some((s) => order(`3${s}`) > order(lastBid!.call));
+      const game = majors.some((s) => order(`4${s}`) > order(lastBid!.call)) && (h.hcp >= 14 || h.len[their] === 0);
+      add(h.len[their] <= 1 && (cheap || game), "fit and shortage passed");
     }
     // Responding to partner's one-level suit opening.
     if (partner.length === 1 && mine.length === 0 && theirs.length === 0 && partner[0]!.call[0] === "1" && partner[0]!.call[1] !== "N") {

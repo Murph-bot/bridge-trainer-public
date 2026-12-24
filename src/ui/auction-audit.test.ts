@@ -82,6 +82,18 @@ describe("doubles", () => {
     expect(next("1D 1S X 2S", "AQ4 ♠ J83 ♥ AQT32 ♦ 73 ♣")).toBe("P");
     expect(next("1D 1S X 2S P P", "4 ♠ KQJT972 ♥ 974 ♦ 42 ♣")).toBe("3H");
   });
+  it("bids on with a very long suit, or with a fit and a shortage, instead of passing", () => {
+    expect(next("1C 1S X 2H", "82 ♠ - ♥ A2 ♦ AKQJT8762 ♣")).toBe("3C");
+    expect(next("1D 1S X 3S", "- ♠ T853 ♥ AKQ86 ♦ QJ73 ♣")).toBe("4H");
+    expect(next("1D 1H X 3H", "AK94 ♠ - ♥ KJT93 ♦ Q765 ♣")).toBe("3S");
+    expect(next("1D 1H X 2H", "AK94 ♠ 3 ♥ KJT93 ♦ 765 ♣")).toBe("2S");
+    expect(next("1D 1S X 3S", "A82 ♠ 8542 ♥ AK86 ♦ Q7 ♣")).toBe("P");
+    expect(next("1H 3D P P", "AQT6 ♠ AK98432 ♥ 6 ♦ 2 ♣")).toBe("3H");
+  });
+  it("does not reverse on a minimum", () => {
+    expect(next("1C 1S X P", "KQ6 ♠ Q ♥ AQJ2 ♦ T8753 ♣")).not.toBe("2D");
+    expect(next("1C 1S X P", "K6 ♠ Q3 ♥ AQJ2 ♦ KQ753 ♣")).toBe("2D");
+  });
   it("raises partner's overcall over a negative double", () => {
     expect(next("1D 1S X", "AT984 ♠ 875 ♥ 5 ♦ QT32 ♣")).toBe("3S");
   });
@@ -99,6 +111,10 @@ describe("doubles", () => {
     expect(of("N", "1S X P 2H P P P")).toContain("short suit after partner's double");
     expect(of("N", "1S X P P P")).toContain("takeout double passed");
     expect(of("S", "1C 1D X P 1H P P P")).toContain("negative double without the major");
+    const long = h("82 ♠ T8 ♥ A2 ♦ AKQJ876 ♣", "AKJ94 ♠ 765 ♥ K95 ♦ 32 ♣", "765 ♠ KQ94 ♥ QJT3 ♦ T9 ♣", "QT3 ♠ AJ32 ♥ 8764 ♦ 54 ♣");
+    expect(auditAuction({ deal: long, dealer: "N", auction: calls("1C 1S X 2S P P P") })).toContain("seven-card suit bid only once");
+    const short = h("- ♠ T853 ♥ AKQ86 ♦ QJ73 ♣", "AKJ94 ♠ A7 ♥ T95 ♦ T42 ♣", "765 ♠ KQ94 ♥ J32 ♦ K96 ♣", "QT832 ♠ J62 ♥ 74 ♦ A85 ♣");
+    expect(auditAuction({ deal: short, dealer: "N", auction: calls("1D 1S X 3S P P P") })).toContain("fit and shortage passed");
   });
 });
 

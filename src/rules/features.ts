@@ -1,5 +1,6 @@
 import { controlCalls } from "../engine/controlbids.ts";
 import { isBid, sameSide, seatAfter, seatOfCall } from "../engine/contract.ts";
+import { doubleKind, doubleShows } from "../engine/doubles.ts";
 import type { HandInfo } from "../engine/hand.ts";
 import type { Call, ConstraintSet, Contract, Rule, Seat, Suit } from "../engine/types.ts";
 import { SUITS } from "../engine/types.ts";
@@ -196,6 +197,9 @@ export function deriveFeatures(inp: FeatureInput): Derived {
   const reply = opener2?.strain;
   const staymanOther: Suit | null = (reply === "H" || reply === "S") && declBids.find((b) => b.seat === resp1!.seat && b.i > opener2!.i)?.strain === "N" ? (reply === "H" ? "S" : "H") : null;
   const bidSuits = new Set<Suit>([...askedFor, ...suitsOf(bids), ...(transferSuit ? [transferSuit] : []), ...(staymanOther ? [staymanOther] : [])]);
+  // Their negative double shows the unbid major.
+  const doubledFor = calls.filter((c) => isDecl(c.seat) && doubleKind(auction, c.i) === "negative").flatMap((c) => SUITS.filter((s) => (s === "S" || s === "H") && (doubleShows(auction, c.i)!.len[s] ?? 0) >= 4));
+  for (const s of doubledFor) bidSuits.add(s);
   const roles: SuitRoles = {
     partner: partnerSuits,
     dummy: dummySuits,
@@ -203,7 +207,7 @@ export function deriveFeatures(inp: FeatureInput): Derived {
     declarerFirst: declSuits[0] ?? null,
     declarerSecond: declSecond,
     own: ownSuits,
-    opponents: declSuits,
+    opponents: [...new Set([...declSuits, ...doubledFor])],
     unbid: SUITS.filter((s) => !bidSuits.has(s)),
     splinter: splinterSuit,
     transfer: transferSuit,

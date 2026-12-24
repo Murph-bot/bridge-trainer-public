@@ -97,7 +97,7 @@ function advance(auction: readonly Call[], index: number, add: Add): void {
     if (isMajor(s)) {
       const game = (n >= 3 ? 9 : 12) + more;
       const shows = (hcp: Range): ConstraintSet => ({ hcp, len: { [s]: [4, 13] }, lenCmp: unbid(auction, index).filter((x) => x !== s && isMajor(x)).map((x) => [s, s === "S" ? ">=" : ">", x]) });
-      if (n <= 3) add(call(n, s), 40, shows([n === 3 && !rhoPassed ? 7 : least, n === 3 ? game - 1 : 8 + more]), "response");
+      if (n <= 3) add(call(n, s), 40, shows([n === 3 && !rhoPassed ? 8 : least, n === 3 ? game - 1 : 8 + more]), "response");
       if (n <= 2) add(call(n + 1, s), 42, shows([9 + more, 11 + more]), "invite");
       add(call(4, s), 44, shows([n === 4 && rhoPassed ? 0 : game, 20]));
     } else if (n <= 3 || (n === 4 && rhoPassed)) {
@@ -114,8 +114,9 @@ function advance(auction: readonly Call[], index: number, add: Add): void {
 
 /** Partner made a negative double: support its major, else notrump with a stopper, else a suit of our own. */
 function openerAfterNegative(auction: readonly Call[], index: number, add: Add): void {
-  const { lowest, stoppers, rhoPassed } = view(auction, index);
+  const { lowest, theirs, stoppers, rhoPassed } = view(auction, index);
   const own = auction[index - 4]![1] as Suit;
+  const their = theirs[0] as Suit;
   const open = unbid(auction, index - 2).filter((s) => !auction.slice(0, index).some((c) => isBid(c) && c[1] === s));
   for (const s of open.filter(isMajor)) {
     const n = lowest(s);
@@ -124,9 +125,11 @@ function openerAfterNegative(auction: readonly Call[], index: number, add: Add):
     if (n <= 2) add(call(n + 1, s), 57, { hcp: [16, 18], len }, "invite");
     if (n === 3) {
       add(call(3, s), 56, { hcp: [15, 17], len }, "invite");
-      add(call(3, s), 55, { hcp: [11, 14], len: { [s]: [5, 13] } });
+      add(call(3, s), 55, { hcp: [11, 14], anyOf: [{ len: { [s]: [5, 13] } }, { len: { ...len, [their]: [0, 1] } }] });
     }
-    add(call(4, s), 58, { hcp: [n === 3 ? 18 : 19, 22], len });
+    // A shortage in their suit is worth a trick with a fit.
+    const short: ConstraintSet[] = n >= 3 ? [{ hcp: [n === 3 ? 15 : 14, 22], len: { ...len, [their]: [0, 1] } }, ...(n === 4 ? [{ hcp: [11, 22] as Range, len: { ...len, [their]: [0, 0] as Range } }] : [])] : [];
+    add(call(4, s), 58, { anyOf: [{ hcp: [n === 3 ? 18 : 19, 22], len }, ...short] });
   }
   const nt = lowest("N");
   if (nt === 1) add("1N", 50, { hcp: [12, 14], shape: "balanced", features: stoppers });
@@ -135,8 +138,13 @@ function openerAfterNegative(auction: readonly Call[], index: number, add: Add):
   const n = lowest(own);
   if (n <= 2) add(call(n, own), 46, { hcp: [11, 15], len: { [own]: [6, 13] } });
   if (n <= 3) add(call(3, own), 47, { hcp: [16, 18], len: { [own]: [6, 13] } }, "invite");
+  if (n === 3) add(call(3, own), 46, { hcp: [11, 15], len: { [own]: [7, 13] } });
   if (rhoPassed) {
-    for (const s of open) if (!isMajor(s) && lowest(s) <= 2) add(call(lowest(s), s), 44, { hcp: [11, 17], len: { [s]: [4, 13] } });
+    for (const s of open) {
+      // Past two of the first suit it is a reverse.
+      const reverse = lowest(s) === 2 && order(call(2, s)) > order(call(2, own));
+      if (!isMajor(s) && lowest(s) <= 2) add(call(lowest(s), s), 44, { hcp: [reverse ? 16 : 11, 17], len: { [s]: [4, 13] } });
+    }
     if (n <= 2) add(call(n, own), 40, { hcp: [11, 15], len: { [own]: [5, 13] } });
   } else add("P", 0, { hcp: [11, 15] });
 }

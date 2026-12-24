@@ -36,6 +36,7 @@
     {"ids": "^cr\\.1H\\.2[CD]\\.X$", "why": "A negative double shows the other major, and no fit for partner's.", "shows": {"len": {"H": [0, 2]}, "anyOf": [{"len": {"S": [4, 4]}}, {"len": {"S": [5, 13]}, "hcp": [8, 9]}]}},
     {"ids": "^cr\\.1S\\.2[CD]\\.X$", "why": "A negative double shows the other major, and no fit for partner's.", "shows": {"len": {"S": [0, 2]}, "anyOf": [{"len": {"H": [4, 4]}}, {"len": {"H": [5, 13]}, "hcp": [8, 9]}]}},
     {"ids": "^cr\\.1(C\\.1D|D\\.2C)\\.X$", "why": "With both majors unbid, a negative double shows both.", "shows": {"len": {"S": [4, 4], "H": [4, 4]}}},
+    {"ids": "^bal\\.1([SHDC])\\.X$", "why": "A light double in the last seat needs shortness in their suit.", "shows": {"anyOf": [{"hcp": [12, 37]}, {"len": {"$": [0, 2]}}]}},
     {"ids": "^cr\\.1[SHD]\\.(1S|2D)\\.X$", "why": "With ten points and a six-card minor, bid it.", "shows": {"len": {"C": [0, 5]}}},
     {"ids": "^cr\\.(1C\\.1S|1[SH]\\.2C)\\.X$", "why": "With ten points and a six-card minor, bid it.", "shows": {"len": {"D": [0, 5]}}},
     {"ids": "^cr\\.1[CD]X\\.1S$", "why": "The longer major first, and four-four up the line.", "shows": {"anyOf": [{"len": {"S": [4, 4], "H": [0, 3]}}, {"len": {"S": [5, 13]}, "lenCmp": [["S", ">=", "H"]]}]}},

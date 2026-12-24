@@ -64,6 +64,12 @@ export function naturalRules(t: NaturalTurn): Rule[] {
     // Partner has nothing to say and the opponents hold the auction: a second bid needs extra values.
     const justDoubled = earlier[index - 1] === "X";
     if (ownBids.length > 0 && (last.i % 2 !== index % 2 || justDoubled)) add("P", 0, { hcp: [0, ownBids[0]!.call === "1N" ? 18 : justDoubled ? 17 : last.call[0] === "1" ? 13 : 15] });
+    // A seven-card suit is bid again, even opposite a silent partner.
+    const first = ownBids[0]?.call;
+    if (ownBids.length === 1 && first![0] === "1" && first![1] !== "N" && last.i % 2 !== index % 2) {
+      const again = [2, 3].map((n) => `${n}${first![1]}` as Call).find((c) => order(c) > order(last.call));
+      if (again) add(again, 20, { hcp: [8, 17], len: { [first![1]!]: [7, 13] } });
+    }
     return rules;
   }
 
