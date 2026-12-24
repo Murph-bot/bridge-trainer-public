@@ -11,6 +11,8 @@ No cloud services, no runtime AI. Everything is deterministic given a seed.
 | `system-stelios-sotos.json` | The user's partnership system as 863 rules + CC carding table. | this spec |
 | `opponents-default-2over1.json` | Standard 2/1 for opponents whose system is unknown (662 rules, all `default-assumed`). | this spec |
 | `system.schema.json` | JSON Schema (2020-12) for both system files. | this spec |
+| `auction-teaching.json` | What the auction generator changes in the system files so that students see normal bidding: tighter calls, calls it never chooses, added replies. | this app |
+| `standard-leads.json` | Which leads are normal from a holding. Only these can be suggested. | this app |
 | `auction-to-constraints.md` | Matching calls to rules, negative inference, hard/soft constraints, the dealer, 5 worked examples. | this spec |
 | `examples/worked-examples.json` | Expected constraint sets for the 5 examples (golden test data). | this spec |
 | `lead-scoring.md` | DD + rules blend, formulas, defaults, IMP vs MP. | this spec |

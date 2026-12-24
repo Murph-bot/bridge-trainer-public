@@ -11,8 +11,9 @@ import type { CardingOptions, CardTables } from "../rules/carding.ts";
 import { deriveContext } from "../rules/context.ts";
 import { compileRules, evaluateRules } from "../rules/engine.ts";
 import type { CompiledRule } from "../rules/engine.ts";
+import type { StandardRow } from "../rules/standard.ts";
 import type { LeadContext, Scoring } from "../rules/types.ts";
-import { makeRater, rateLead } from "../scoring/rate.ts";
+import { makeRater, rateLead, standingsOf } from "../scoring/rate.ts";
 import type { RateResult } from "../scoring/rate.ts";
 import { topTwoUnresolved } from "../scoring/decide.ts";
 import type { DecisionInput } from "../scoring/decide.ts";
@@ -22,7 +23,7 @@ import type { DecisionSource } from "../scoring/rate-new.ts";
 import type { DecisionInfo } from "../scoring/rate-new.ts";
 import { decidingMetric, tieBreakSet, weightsFor } from "./config.ts";
 import type { LeadConfig } from "./config.ts";
-import { BASELINE_CONFIG, CARD_CHOICE_RAW, LEAD_CONFIG, LEAD_RULES, PARTNERSHIP_CARDING_RAW, RULE_OVERLAYS } from "./data.ts";
+import { BASELINE_CONFIG, CARD_CHOICE_RAW, LEAD_CONFIG, LEAD_RULES, PARTNERSHIP_CARDING_RAW, RULE_OVERLAYS, STANDARD_LEADS } from "./data.ts";
 import { buildExplanation } from "./explain.ts";
 import type { Explanation } from "./explain.ts";
 
@@ -46,6 +47,8 @@ export interface AnalyseSettings {
   defeatOnly?: boolean;
   /** Force the AK-proof filter on (slams only) or off; leave undefined to apply it for slams with control bids or when `disciplined`. */
   akProof?: boolean;
+  /** Read calls that no system rule covers with natural.ts (default). The evaluation turns it off to repeat the published measurement. */
+  natural?: boolean;
 }
 
 export const DEFAULT_SETTINGS: AnalyseSettings = { deals: 250, seed: 1, dealTimeoutMs: 10000, disciplined: false };
@@ -69,6 +72,8 @@ export interface Rulebook {
   baseline: LeadConfig;
   rules: CompiledRule[];
   cards: CardTables;
+  /** What a student may normally lead. Without it double dummy ranks every lead, which is how the evaluation measures the solver. */
+  standard?: readonly StandardRow[];
 }
 
 /** The bundled data/*.json, parsed and compiled once. */
@@ -79,6 +84,7 @@ export function defaultRulebook(): Rulebook {
     baseline: BASELINE_CONFIG,
     rules: compileRules(LEAD_RULES, RULE_OVERLAYS),
     cards: { partnership: parsePartnershipTable(PARTNERSHIP_CARDING_RAW), book: parseBookTable(CARD_CHOICE_RAW) },
+    standard: STANDARD_LEADS,
   };
   return bundled;
 }
@@ -110,7 +116,7 @@ export function prepare(p: LeadProblem, s: AnalyseSettings, book: Rulebook = def
   const leader = openingLeader(contract);
   if (p.hand.length !== 13 || new Set(p.hand).size !== 13) throw new Error("the leader needs 13 distinct cards");
   if (!p.hand.includes(p.userCard)) throw new Error(`lead ${p.userCard} is not in the leader's hand`);
-  const inferInput = { auction: p.auction, dealer: p.dealer, leader, profiles: p.profiles, vul: p.vul };
+  const inferInput = { auction: p.auction, dealer: p.dealer, leader, profiles: p.profiles, vul: p.vul, natural: s.natural ?? true };
   const matched = matchCalls(inferInput);
   const ctx = deriveContext({ hand: p.hand, auction: p.auction, dealer: p.dealer, vul: p.vul, scoring: p.scoring, disciplined: s.disciplined, matched }, book.config);
   const constraints = p.constraintsOverride ?? inferConstraints(inferInput);
@@ -146,6 +152,7 @@ export function rateInput(p: LeadProblem, prep: Prepared, solved: PoolResult, bo
     ctx: prep.ctx,
     config,
     rules: book.rules,
+    standard: book.standard,
     cards: { ...book.cards, options: { ...config.settings.optionalCarding, ...carding } },
   };
 }
@@ -244,8 +251,9 @@ export function planFor(book: Rulebook, adaptive: AnalyseSettings["adaptive"]): 
 export function decisionSource(p: LeadProblem, prep: Prepared, solved: PoolResult, book: Rulebook): DecisionSource {
   const dd = ddOf(prep, solved, p.hand);
   const cols = new Map<Card, number[]>(p.hand.map((c) => [c, dd.map((d) => d[c]!)]));
-  const options = groupOptions(p.hand, (c) => cols.get(c)!).map((o) => ({ cards: o.cards, rep: o.rep, tricks: cols.get(o.rep)! }));
   const ev = evaluateRules(prep.ctx, book.rules, book.config.settings.evidenceFactor);
+  const standingOf = standingsOf(prep.ctx, { ...book.cards, options: book.config.settings.optionalCarding }, ev.hits, book.standard);
+  const options = groupOptions(p.hand, (c) => cols.get(c)!).map((o) => ({ cards: o.cards, rep: o.rep, tricks: cols.get(o.rep)!, standing: standingOf(o) }));
   const metric = decidingMetric(book.baseline, { contractType: prep.ctx.contractType, levelClass: prep.ctx.levelClass, scoring: p.scoring, sacrifice: prep.ctx.features.has("sacrifice") }, prep.job.mode === "defeat");
   return { options, need: 8 - prep.contract.level, metric, ctx: prep.ctx, hits: ev.hits, config: book.config, contract: prep.contract, vul: p.vul };
 }

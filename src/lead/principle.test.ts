@@ -44,7 +44,7 @@ function makeAnalysis(opts: {
         splinter: null,
         transfer: null,
         shownAce: [],
-        staymanMajor: null,
+        staymanMajor: null, staymanOther: null,
       },
       entriesOutside: { S: 0, H: 0, D: 0, C: 0 },
       fewEntries: { S: false, H: false, D: false, C: false },

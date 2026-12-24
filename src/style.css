@@ -160,20 +160,21 @@ table.grid tr.best td, table.grid tr.best th { font-weight: 700; }
 /* Item 6: one verdict first. */
 .verdict-banner { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border: 2px solid var(--border); border-left-width: 8px; border-radius: 10px; padding: 12px 14px; }
 .verdict-banner.best, .verdict-banner.good { border-color: var(--good); }
-.verdict-banner.mid { border-color: var(--mid); }
+.verdict-banner.mid, .verdict-banner.unusual { border-color: var(--mid); }
 .verdict-banner.bad { border-color: var(--bad); }
 .verdict-main { flex: 1 1 220px; }
 .verdict-band { font-size: 1.45rem; font-weight: 800; }
 .verdict-banner.best .verdict-band, .verdict-banner.good .verdict-band { color: var(--good); }
-.verdict-banner.mid .verdict-band { color: var(--mid); }
+.verdict-banner.mid .verdict-band, .verdict-banner.unusual .verdict-band { color: var(--mid); }
 .verdict-banner.bad .verdict-band { color: var(--bad); }
 .verdict-loss { margin-top: 2px; }
 .verdict-score { text-align: right; }
 .verdict-banner.best .bar-fill, .verdict-banner.good .bar-fill { background: var(--good); }
-.verdict-banner.mid .bar-fill { background: var(--mid); }
+.verdict-banner.mid .bar-fill, .verdict-banner.unusual .bar-fill { background: var(--mid); }
 .verdict-banner.bad .bar-fill { background: var(--bad); }
 .next-row { margin: 10px 0 4px; align-items: center; }
 button.next { font-weight: 700; padding: 8px 16px; }
+.unusual-tag { display: block; font-size: 0.75em; font-weight: 400; color: var(--muted); }
 .notice.warn { background: none; border-left: 4px solid var(--mid); border-radius: 0; }
 .trust { border: 1px solid var(--border); border-radius: 8px; padding: 4px 12px; margin-top: 12px; font-size: 0.92em; }
 .trust h3 { margin: 6px 0 2px; }
@@ -399,4 +400,14 @@ button.refine-btn { font-size: 0.9em; }
 }
 @media (max-width: 520px) {
   .card .pip { font-size: 0.95rem; }
+  /* Keep the hand near the top after a four-round auction: six cards on one line, themes on one line, tighter rows. */
+  .card { flex-basis: 44px; }
+  .hand-row { gap: 5px; margin: 6px 0; }
+  .hand-panel h2 { font-size: 0.9rem; margin: 10px 0 4px; }
+  .quiz-top h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .theme-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .theme-pill { flex: 0 0 auto; }
+  .felt { padding-top: 10px; }
+  .felt .headline { font-size: 1.05rem; }
+  .felt table.auction td { padding: 1px 4px; }
 }

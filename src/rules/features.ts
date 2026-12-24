@@ -1,7 +1,7 @@
 import { controlCalls } from "../engine/controlbids.ts";
 import { isBid, sameSide, seatAfter, seatOfCall } from "../engine/contract.ts";
 import type { HandInfo } from "../engine/hand.ts";
-import type { Call, Contract, Rule, Seat, Suit } from "../engine/types.ts";
+import type { Call, ConstraintSet, Contract, Rule, Seat, Suit } from "../engine/types.ts";
 import { SUITS } from "../engine/types.ts";
 import type { LevelClass, Scoring, SuitRoles } from "./types.ts";
 
@@ -51,6 +51,9 @@ interface Call1 {
   strain: string;
 }
 
+/** The fewest cards of a suit that a call promises. */
+const shownLength = (shows: ConstraintSet, suit: Suit): number => Math.max(shows.len?.[suit]?.[0] ?? 0, shows.anyOf ? Math.min(...shows.anyOf.map((a) => shownLength(a, suit))) : 0);
+
 const NATURAL_SUITS: readonly string[] = SUITS;
 
 export interface Derived {
@@ -82,7 +85,14 @@ export function deriveFeatures(inp: FeatureInput): Derived {
   const opener2 = stayman ? declBids.find((b) => b.seat === ntOpen!.seat && b.i > resp1!.i) : undefined;
   const isTransfer = !!(ntOpen && resp1 && (resp1.strain === "D" || resp1.strain === "H") && (resp1.level === ntOpen.level + 1 || resp1.level === 4));
   const transferSuit: Suit | null = isTransfer ? (resp1!.strain === "D" ? "H" : "S") : null;
-  const artificial = new Set<number>([...(stayman ? [resp1!.i] : []), ...(isTransfer ? [resp1!.i] : [])]);
+  const control = controlCalls({ auction, trump: contract.strain, matched: inp.matched });
+  const artificial = new Set<number>([...(stayman ? [resp1!.i] : []), ...(isTransfer ? [resp1!.i] : []), ...control.map((c) => c.index)]);
+  for (const b of bids) {
+    const rule = inp.matched?.[b.i];
+    // A suit that the other side named first is a cue bid, unless the system says that it is a real suit.
+    const cue = bids.some((x) => x.i < b.i && x.strain === b.strain && !sameSide(x.seat, b.seat) && !artificial.has(x.i));
+    if (rule ? rule.artificial && shownLength(rule.shows, b.strain as Suit) < 4 : cue) artificial.add(b.i);
+  }
   const natural = (b: Call1): boolean => NATURAL_SUITS.includes(b.strain) && !artificial.has(b.i);
   const suitsOf = (list: Call1[]): Suit[] => [...new Set(list.filter(natural).map((b) => b.strain as Suit))];
 
@@ -141,13 +151,12 @@ export function deriveFeatures(inp: FeatureInput): Derived {
 
   const twoSuiter = [declarer, dummy].map((s) => ({ s, suits: suitsOf(bySeat(s)) })).find((x) => x.suits.length >= 2);
   on("declarer_two_suiter", twoSuiter !== undefined);
-  on("responder_preferred_second_suit", twoSuiter !== undefined && trump !== null && twoSuiter.suits[1] === trump);
+  on("responder_preferred_second_suit", twoSuiter !== undefined && trump !== null && twoSuiter.suits[1] === trump && declBids.find((b) => b.strain === trump)!.seat === twoSuiter.s);
 
   const dummySuits = [...new Set([...suitsOf(bySeat(dummy)), ...(transferSuit ? [transferSuit] : [])])];
   on("dummy_bid_side_suit", dummySuits.some((s) => s !== trump));
   on("dummy_suit_breaks_well", transferSuit !== null && info.len[transferSuit] <= 2);
 
-  const control = controlCalls({ auction, trump: contract.strain, matched: inp.matched });
   const shownAce = [...new Set(control.filter((c) => c.kind === "cue" && isDecl(seatOfCall(dealer, c.index))).map((c) => auction[c.index]![1] as string).filter((s): s is Suit => NATURAL_SUITS.includes(s) && s !== trump))];
   on("dummy_showed_ace", shownAce.length > 0);
   const cueAuction = contract.level >= 6 && (inp.disciplined || control.length > 0);
@@ -158,7 +167,8 @@ export function deriveFeatures(inp: FeatureInput): Derived {
   on("opponents_avoided_slam", contract.level < 6 && (control.length > 0 || blackwood));
 
   const ownSuits = suitsOf(bids.filter((b) => b.seat === leader));
-  const partnerSuits = suitsOf(bids.filter((b) => b.seat === partner));
+  const twoSuited = (i: number): Suit[] => SUITS.filter((s) => inp.matched?.[i]?.artificial && shownLength(inp.matched[i]!.shows, s) >= 5);
+  const partnerSuits = [...new Set([...suitsOf(bids.filter((b) => b.seat === partner)), ...bids.filter((b) => b.seat === partner).flatMap((b) => twoSuited(b.i))])];
   on("partner_bid_suit", partnerSuits.length > 0);
   on("own_suit_raised", ownSuits.some((s) => partnerSuits.includes(s)));
   const pb = bids.find((b) => b.seat === partner);
@@ -175,7 +185,10 @@ export function deriveFeatures(inp: FeatureInput): Derived {
   for (const f of F) if (!named.has(f)) throw new Error(`feature ${f} missing from FEATURE_NAMES`);
 
   const declSecond = suitsOf(bySeat(declarer))[1] ?? null;
-  const bidSuits = new Set<Suit>([...suitsOf(bids), ...(transferSuit ? [transferSuit] : [])]);
+  // Stayman, a major in reply, then notrump: the Stayman bidder has the other major.
+  const reply = opener2?.strain;
+  const staymanOther: Suit | null = (reply === "H" || reply === "S") && declBids.find((b) => b.seat === resp1!.seat && b.i > opener2!.i)?.strain === "N" ? (reply === "H" ? "S" : "H") : null;
+  const bidSuits = new Set<Suit>([...suitsOf(bids), ...(transferSuit ? [transferSuit] : []), ...(staymanOther ? [staymanOther] : [])]);
   const roles: SuitRoles = {
     partner: partnerSuits,
     dummy: dummySuits,
@@ -189,6 +202,7 @@ export function deriveFeatures(inp: FeatureInput): Derived {
     transfer: transferSuit,
     shownAce,
     staymanMajor: stayman && (opener2?.strain === "H" || opener2?.strain === "S") ? (opener2.strain as Suit) : null,
+    staymanOther,
   };
   return { features: F, roles };
 }

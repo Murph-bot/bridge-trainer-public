@@ -4,10 +4,15 @@ import { partnershipCard } from "../rules/carding.ts";
 import type { AgreedCard, CardTables, SuitRole } from "../rules/carding.ts";
 import { evaluateRules, sortedRanks } from "../rules/engine.ts";
 import type { CompiledRule } from "../rules/engine.ts";
+import { leadStandings } from "../rules/standard.ts";
+import type { Standing, StandardRow } from "../rules/standard.ts";
 import type { LeadContext, RuleHit, Scoring } from "../rules/types.ts";
 import { declarerVulnerable, defenderScore } from "./duplicate.ts";
 import { groupOptions } from "./options.ts";
 import type { LeadOption } from "./options.ts";
+
+/** The highest rating of a lead that is not a normal one from the hand. */
+export const UNUSUAL_MAX_PCT = 60;
 
 export interface RateInput {
   deals: Deal[];
@@ -23,6 +28,8 @@ export interface RateInput {
   config: LeadConfig;
   rules: CompiledRule[];
   cards: CardTables;
+  /** Teaching rows of data/standard-leads.json: keep unusual leads off the top. Omitted = double dummy ranks every lead. */
+  standard?: readonly StandardRow[];
 }
 
 export interface TopOption {
@@ -38,6 +45,8 @@ export interface TopOption {
 export interface OptionRow extends TopOption {
   /** Rules score of the option, 0..1. */
   sR: number;
+  /** Not a normal lead from this hand, whatever its double-dummy result. */
+  unusual: boolean;
 }
 
 export interface RateResult {
@@ -106,6 +115,22 @@ export function biasesFor(card: Card, ctx: LeadContext, cfg: LeadConfig): { id: 
     "singleton-king-ace-on-right": rank === "K" && ranks.length === 1 && (ctx.roles.declarer.includes(suit as never) || ctx.roles.shownAce.includes(suit as never)),
   };
   return cfg.biases.filter((b) => holds[b.when]).map((b) => ({ id: b.id, pdefPoints: b.pdefPoints, edefTricks: b.edefTricks }));
+}
+
+/** The partnership's card from a suit. Only its own table can be "wrong": a book rule that decides top-vs-low (technical) overrides the table. */
+function agreedForLead(ctx: LeadContext, cards: CardTables, hits: readonly RuleHit[], suit: Suit): AgreedCard | null {
+  if (hits.some((h) => h.kind === "recommend" && h.technical && h.cards.some((c) => c[1] === suit))) return null;
+  const ranks = sortedRanks(ctx.hand.filter((c) => c[1] === suit).map((c) => c[0] as Rank));
+  const role: SuitRole = ctx.roles.partner.includes(suit) ? "partner" : suit === ctx.trump ? "trump" : "side";
+  return partnershipCard(cards.partnership, ranks, ctx.contractType, cards.options, role);
+}
+
+/** The best standing among an option's cards; every option is standard when no teaching rows are given. */
+export function standingsOf(ctx: LeadContext, cards: CardTables, hits: readonly RuleHit[], rows: readonly StandardRow[] | undefined): (o: { cards: readonly Card[] }) => Standing {
+  if (!rows) return () => "standard";
+  const technical = (s: Suit): Rank[] => hits.filter((h) => h.kind === "recommend" && h.technical).flatMap((h) => h.cards.filter((c) => c[1] === s).map((c) => c[0] as Rank));
+  const standings = leadStandings(ctx, rows, (s) => (technical(s).length > 0 ? technical(s) : (agreedForLead(ctx, cards, hits, s)?.ranks ?? null)));
+  return (o) => (["standard", "spot"] as const).find((x) => o.cards.some((c) => standings.get(c) === x)) ?? "unusual";
 }
 
 export type RaterInput = Omit<RateInput, "userCard" | "weights">;
@@ -182,14 +207,8 @@ export function makeRater(inp: RaterInput) {
   const [lo, hi] = [Math.min(...rs), Math.max(...rs)];
   const sROf = (o: LeadOption): number => (hi === lo ? 1 : (R(o) - lo) / (hi - lo));
 
-  const agreedForSuit = (suit: Suit): AgreedCard | null => {
-    // Only the partnership's own card table can be "wrong"; a book rule that decides top-vs-low (technical) overrides the table.
-    const technical = ev.hits.some((h) => h.kind === "recommend" && h.technical && h.cards.some((c) => c[1] === suit));
-    if (technical) return null;
-    const suitRanks = sortedRanks(inp.leaderHand.filter((c) => c[1] === suit).map((c) => c[0] as Rank));
-    const role: SuitRole = ctx.roles.partner.includes(suit) ? "partner" : suit === ctx.trump ? "trump" : "side";
-    return partnershipCard(inp.cards.partnership, suitRanks, ctx.contractType, inp.cards.options, role);
-  };
+  const agreedForSuit = (suit: Suit): AgreedCard | null => agreedForLead(ctx, inp.cards, ev.hits, suit);
+  const standingOf = standingsOf(ctx, inp.cards, ev.hits, inp.standard);
   const agreedRep = (o: LeadOption): Card => {
     const ag = agreedForSuit(o.suit);
     const match = ag?.ranks.map((r) => (r + o.suit) as Card).find((c) => o.cards.includes(c));
@@ -201,7 +220,7 @@ export function makeRater(inp: RaterInput) {
     if (!userOpt) throw new Error(`user card ${userCard} is not in the leader's hand`);
     const repOf = (o: LeadOption): Card => (o.cards.includes(userCard) ? userCard : agreedRep(o));
     const optCards = options.map(repOf);
-    const bestCard = optCards.reduce((best, c) => {
+    const bestCard = optCards.filter((c) => standingOf(ownOf(c)) === "standard").reduce((best, c) => {
       const d = value(c) - value(best);
       return d > 1e-12 || (Math.abs(d) <= 1e-12 && stat.get(c)!.pDef > stat.get(best)!.pDef) ? c : best;
     });
@@ -215,11 +234,12 @@ export function makeRater(inp: RaterInput) {
       return { s: noise ? 1 : Math.min(1, Math.max(0, 1 - loss / L)), loss, se, noise };
     };
     const user = sddOf(userCard);
-    const equalBest = userOpt === ownOf(bestCard) || user.noise;
+    const unusual = standingOf(userOpt) === "unusual";
+    const equalBest = userOpt === ownOf(bestCard) || (user.noise && !unusual);
 
-    const ranked = [...optCards].sort((a, b) => value(b) - value(a) || stat.get(b)!.pDef - stat.get(a)!.pDef);
+    const ranked = [...optCards].sort((a, b) => Number(b === bestCard) - Number(a === bestCard) || value(b) - value(a) || stat.get(b)!.pDef - stat.get(a)!.pDef);
     const sR = sROf(userOpt);
-    const optionRows: OptionRow[] = ranked.map((c) => ({ card: c, cards: ownOf(c).cards, pDef: stat.get(c)!.pDef, eDef: stat.get(c)!.eDef, loss: lossOf(c).loss, sR: sROf(ownOf(c)) }));
+    const optionRows: OptionRow[] = ranked.map((c) => ({ card: c, cards: ownOf(c).cards, pDef: stat.get(c)!.pDef, eDef: stat.get(c)!.eDef, loss: lossOf(c).loss, sR: sROf(ownOf(c)), unusual: standingOf(ownOf(c)) === "unusual" }));
 
     const suit = userCard[1] as Suit;
     const agreed = agreedForSuit(suit);
@@ -230,7 +250,8 @@ export function makeRater(inp: RaterInput) {
       penalised = Math.abs(mean(d)) <= cfg.settings.noiseSE * seOf(d);
     }
     const sREffective = penalised ? sR * cfg.settings.cardPenalty : sR;
-    const ratingPct = Math.round(100 * (weights.dd * user.s + weights.rules * sREffective));
+    const blended = Math.round(100 * (weights.dd * user.s + weights.rules * sREffective));
+    const ratingPct = unusual ? Math.min(blended, UNUSUAL_MAX_PCT) : blended;
 
     const us = stat.get(userCard)!;
     const bs = stat.get(bestCard)!;
@@ -266,6 +287,7 @@ export function makeRater(inp: RaterInput) {
     need,
     /** Defence tricks of an option's representative card, one per deal. */
     tricks: (o: LeadOption): number[] => cols.get(o.rep)!,
+    standingOf,
     biasesOf: (c: Card): BiasHit[] => stat.get(c)!.biases,
     rate,
   };

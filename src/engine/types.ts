@@ -51,6 +51,8 @@ export interface Rule {
   source: { file: string; section: string };
   confidence: "source" | "source-interpreted" | "default-assumed";
   notes?: string;
+  /** Set by the teaching overlay: read in a typed auction, never chosen for a generated one. */
+  neverGenerated?: boolean;
 }
 
 /** Rule kinds that need generic handling. "fourth_suit" is the artificial fourth-suit-forcing bid (ids `fourth-suit.*`). */

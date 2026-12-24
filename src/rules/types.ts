@@ -23,6 +23,8 @@ export interface SuitRoles {
   shownAce: Suit[];
   /** The major declarer's side showed in the Stayman reply. */
   staymanMajor: Suit | null;
+  /** The other major, which the Stayman bidder showed by going back to notrump. */
+  staymanOther: Suit | null;
 }
 
 export interface LeadContext {

@@ -4,6 +4,18 @@ Why: on the lead test set at IMPs, DD-only ranking beat both the phase-5 blend a
 
 Nothing outside this app directory was touched. Nothing was pushed.
 
+## 0. Normal leads come first (added 2026-12-24)
+
+Double dummy sees all four hands, so it can prefer a lead that no teacher would suggest. In the app it now ranks only the normal leads. `data/standard-leads.json` gives each suit a verdict from its holding and from who bid it, and the partnership's card table gives the card. `src/rules/standard.ts` turns that into a standing per card:
+
+- `standard`: may be the suggested lead.
+- `spot`: another small card of a normal suit. Never above the agreed card.
+- `unusual`: held at least 40% of `lossScale` behind the best standard lead, so its rating stops at 60%.
+
+On 120 generated problems (50 deals each, IMPs) the old top lead was unusual on 32. When no side suit is safe (only kings and queens to lead away from), a small trump is normal too.
+
+The evaluation and the calibration run without the table (`Rulebook.standard` left out), on the plain system files and without the natural continuations. On all 771 book problems the job sent to the solver is byte for byte the one from before these changes, and the `dd` and `new` rankings give the same result, so the numbers below still hold.
+
 ## 1. The scheme (`src/scoring/decide.ts`, `src/scoring/rate-new.ts`)
 
 Everything in `decide.ts` is pure and DD-free: it works on per-option summary statistics. The live scorer, the evaluation, the adaptive-sampling test and the offline calibration all call the same functions.

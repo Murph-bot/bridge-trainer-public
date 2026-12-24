@@ -2,7 +2,7 @@ import { emptyPlayer } from "../engine/constraints.ts";
 import type { Call, Card, PlayerConstraints, Seat, Suit } from "../engine/types.ts";
 import { SEATS, SUITS } from "../engine/types.ts";
 import type { AnalyseSettings, LeadProblem } from "../lead/analyse.ts";
-import { PARTNERSHIP_SYSTEM, profilesFor } from "../ui/systems.ts";
+import { PLAIN_OPPONENTS, PLAIN_PARTNERSHIP, profilesFor } from "../ui/systems.ts";
 import { parseAuction, parseContract } from "./parse-auction.ts";
 import type { AuctionSource, ContractSpec } from "./parse-auction.ts";
 
@@ -67,7 +67,7 @@ export interface BuiltProblem {
   problem: LeadProblem;
   source: AuctionSource;
   auctionParsed: boolean;
-  settings: Pick<AnalyseSettings, "disciplined" | "akProof">;
+  settings: Pick<AnalyseSettings, "disciplined" | "akProof" | "natural">;
 }
 
 /** West leads; N-S declare with the default 2/1 system, the leader's side plays the partnership system. */
@@ -85,13 +85,13 @@ export function buildProblem(t: TestProblem): BuiltProblem {
     vul: "none",
     scoring: "IMP",
     userCard: hand[0]!,
-    profiles: profilesFor("W", PARTNERSHIP_SYSTEM),
+    profiles: profilesFor("W", PLAIN_PARTNERSHIP, PLAIN_OPPONENTS),
     constraintsOverride: contractOnly ? contractOnlyConstraints(contract) : undefined,
   };
   return {
     problem,
     source: parsed.source,
     auctionParsed: !contractOnly,
-    settings: { disciplined: parsed.disciplined, akProof: parsed.undisciplined ? false : undefined },
+    settings: { disciplined: parsed.disciplined, akProof: parsed.undisciplined ? false : undefined, natural: false },
   };
 }

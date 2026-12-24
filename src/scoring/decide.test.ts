@@ -102,3 +102,17 @@ describe("bias corrections are values like any other", () => {
     expect(decide(inp, { ...params({}), biasOn: () => false }).best).toBe(0);
   });
 });
+
+describe("standing of the leads", () => {
+  // A wins most by far but is unusual; B is the agreed card of its suit and C another small card of the same suit.
+  const taught = (): DecisionInput => ({ ...input([A, B, C], [{ r: 1 }, {}, { r: 1 }]), standing: ["unusual", "standard", "spot"], normalOf: [null, null, 1] });
+  it("keeps an unusual lead a fixed loss behind the best standard one, whatever a rule or double dummy says", () => {
+    const d = decide(taught(), { ...params({ r: 1e9 }), unusualLoss: 0.1 });
+    expect(d.best).toBe(1);
+    expect(d.order).toEqual([1, 2, 0]);
+    expect(ratings(d, 0.25)).toEqual([60, 100, 100]);
+  });
+  it("asks for more deals only to separate standard leads", () => {
+    expect(topTwoUnresolved({ ...input([C, A], [{}, {}]), standing: ["unusual", "standard"] }, 1.5, () => true)).toBe(false);
+  });
+});

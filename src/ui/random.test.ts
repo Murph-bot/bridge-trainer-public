@@ -8,6 +8,8 @@ import type { Call, Card, Deal, Seat } from "../engine/types.ts";
 import { auctionFlaw, chooseCall, generateProblem, runAuction } from "./random.ts";
 import { profilesFor } from "./systems.ts";
 
+const ALL_SS = { N: SS, E: SS, S: SS, W: SS };
+
 describe("random problem generator", () => {
   it("is deterministic: the same seed gives the same deal, vulnerability and auction", () => {
     const a = generateProblem(42, SS, OPPS)!;
@@ -52,8 +54,8 @@ describe("random problem generator", () => {
     for (const seed of [7, 8, 9, 10]) {
       const p = generateProblem(seed, SS, OPPS)!;
       p.rules.forEach((id, i) => {
-        if (id === null) return;
-        const rule = byId.get(id)!;
+        const rule = id === null ? undefined : byId.get(id);
+        if (!rule) return;
         expect(rule.call).toBe(p.auction[i]);
         expect(satisfies(rule.shows, analyse(p.deal[seatAfter(p.dealer, i)])), `${id} in seed ${seed}`).toBe(true);
         checked++;
@@ -64,12 +66,12 @@ describe("random problem generator", () => {
 
   it("picks the highest-priority matching rule, falling back to a natural opening or a pass", () => {
     const strong = ["AS", "KS", "QS", "JS", "2S", "AH", "KH", "3H", "2H", "AD", "5D", "4D", "3D"] as const;
-    const first = chooseCall(SS, [...strong], [], "N", "none");
+    const first = chooseCall(ALL_SS, [...strong], [], "N", "none");
     expect(first.call).toMatch(/^[12][CDHSN]$/);
     expect(first.rule).not.toBeNull();
-    const none = chooseCall(SS, ["2S", "3S", "4S", "2H", "3H", "4H", "2D", "3D", "4D", "2C", "3C", "4C", "5C"], [], "N", "none");
+    const none = chooseCall(ALL_SS, ["2S", "3S", "4S", "2H", "3H", "4H", "2D", "3D", "4D", "2C", "3C", "4C", "5C"], [], "N", "none");
     expect(none).toEqual({ call: "P", rule: expect.anything() });
-    const lone = chooseCall(SS, ["2S", "3S", "4S", "2H", "3H", "4H", "2D", "3D", "4D", "2C", "3C", "4C", "5C"], ["1N", "X", "XX", "P", "2C", "P", "P", "3C", "P", "P"] as Call[], "N", "none");
+    const lone = chooseCall(ALL_SS, ["2S", "3S", "4S", "2H", "3H", "4H", "2D", "3D", "4D", "2C", "3C", "4C", "5C"], ["1N", "X", "XX", "P", "2C", "P", "P", "3C", "P", "P"] as Call[], "N", "none");
     expect(lone.call).toBe("P");
   });
 

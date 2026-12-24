@@ -92,7 +92,7 @@ function leadTable(a: Analysis, userCard: Card, scoring: Scoring, defeatOnly: bo
     return h(
       "tr",
       { class: cls, testid: `lead-row-${o.card}` },
-      h("td", {}, suited(groupText(o.cards))),
+      h("td", {}, suited(groupText(o.cards)), o.unusual ? h("span", { class: "unusual-tag" }, ` ${t("res.unusualTag")}`) : null),
       h("td", {}, `${pct(o.pDef)}%`),
       defeatOnly ? null : h("td", {}, trick(o.eDef)),
       h("td", {}, scoring === "IMP" ? o.loss.toFixed(2) : pct(o.loss)),
@@ -135,43 +135,20 @@ const BEST_VERDICTS = new Set(["explain.verdict.best", "explain.verdict.equalBes
 
 export const isBestLead = (a: Analysis, userCard: Card): boolean => BEST_VERDICTS.has(a.explanation.verdict.key) || (a.rate.options[0]?.cards.includes(userCard) ?? false);
 
-function band(a: Analysis, userCard: Card): "best" | "good" | "mid" | "bad" {
+function band(a: Analysis, userCard: Card): "best" | "good" | "mid" | "bad" | "unusual" {
   if (isBestLead(a, userCard)) return "best";
   const r = a.rate.ratingPct;
+  if (a.rate.options.find((o) => o.cards.includes(userCard))?.unusual) return "unusual";
   return r >= 80 ? "good" : r >= 50 ? "mid" : "bad";
 }
 
-/** Rules score at or below this means no lead rule speaks for the option; at or above SUPPORTED one does. */
-const UNSUPPORTED = 0.1;
-const SUPPORTED = 0.5;
-
-/**
- * Item 4: the double-dummy best lead has no rule behind it while another lead does. Double dummy defenders never guess,
- * so such a lead (an unsupported ace, a short-suit stab) often scores better than it plays at the table.
- */
-export function ddOnlyWarning(a: Analysis): { best: Card[]; alt: Card[] } | null {
-  const opts = a.rate.options;
-  const best = opts[0];
-  if (!best || best.sR > UNSUPPORTED) return null;
-  const alt = opts.find((o) => o.sR >= SUPPORTED);
-  return alt ? { best: best.cards, alt: alt.cards } : null;
-}
-
-/**
- * When the double-dummy top option breaks a hard STD-* rule (or lacks rule backing),
- * pair it with the highest-ranked standard-clean alternative and their real DD defeat percentages.
- */
-export function standardVsDdComparison(a: Analysis): { best: Card[]; bestPct: string; alt: Card[]; altPct: string; diffPct: string } | null {
-  const opts = a.rate.options;
-  const best = opts[0];
-  if (!best) return null;
-  const hits = a.rate.allHits.filter((h) => h.kind === "avoid" && h.ruleId.startsWith("STD-"));
-  const breaksStd = (cards: readonly Card[]): boolean => hits.some((h) => h.cards.some((c) => cards.includes(c)));
-  if (!breaksStd(best.cards)) return null;
-  const alt = opts.slice(1).find((o) => !breaksStd(o.cards) && o.sR >= SUPPORTED) ?? opts.slice(1).find((o) => !breaksStd(o.cards));
-  if (!alt) return null;
-  const diff = Math.max(0, best.pDef - alt.pDef);
-  return { best: best.cards, bestPct: pct(best.pDef), alt: alt.cards, altPct: pct(alt.pDef), diffPct: pct(diff) };
+/** An unusual lead that beats the suggested one with all four hands open: shown so that the student learns why it is not suggested. */
+export function openCardsFavourite(a: Analysis): { cards: Card[]; pct: string; bestPct: string } | null {
+  const card = a.explanation.decision?.openCards;
+  const best = a.rate.options[0];
+  const top = card && a.rate.options.find((o) => o.cards.includes(card));
+  if (!best || !top) return null;
+  return { cards: top.cards, pct: pct(top.pDef), bestPct: pct(best.pDef) };
 }
 
 /** The gap in the deciding metric's own unit: P(defeat) in percentage points, tricks, or IMPs. */
@@ -186,8 +163,9 @@ function trustView(a: Analysis, userCard: Card): HTMLElement {
   const lines: (string | DocumentFragment)[] = [t("res.trust.solver", { n })];
   if (d) {
     const best = cardText(d.top);
-    if (a.sample.adaptive?.capped) lines.push(t("res.trust.nearTie", { n }));
+    if (a.sample.adaptive?.capped && d.userStatus !== "unusual") lines.push(t("res.trust.nearTie", { n }));
     else if (d.userStatus === "outside") lines.push(suited(t("res.trust.clear", { best, gap: gapText(d.metric, d.gap), se: gapText(d.metric, d.gapSe), k: d.noiseK })));
+    else if (d.userStatus === "unusual") lines.push(suited(t("res.trust.unusual", { card: cardText(userCard) })));
     else if (d.userStatus === "noise") lines.push(suited(t("res.trust.tie", { card: cardText(userCard), best })));
     else lines.push(t(a.sample.adaptive ? "res.trust.topClear" : "res.trust.top"));
   }
@@ -266,7 +244,9 @@ export function renderResults(inp: ResultsInput): HTMLElement {
   const lossText =
     b === "best" || !mine
       ? t("res.isBest")
-      : scoring === "IMP"
+      : mine.unusual
+        ? t("res.unusual", { best: cardText(r.bestCard) })
+        : scoring === "IMP"
         ? t("res.behind.imp", { loss: mine.loss.toFixed(2), best: cardText(r.bestCard) })
         : t("res.behind.mp", { loss: pct(mine.loss), best: cardText(r.bestCard) });
   const shareBtn = inp.onShare
@@ -288,18 +268,10 @@ export function renderResults(inp: ResultsInput): HTMLElement {
     h("div", { class: "row next-row" }, next(), shareBtn, h("span", { class: "muted" }, t("quiz.shortcut"))),
   );
 
-  const ddVsStd = standardVsDdComparison(a);
-  if (ddVsStd) {
-    body.append(
-      h(
-        "p",
-        { class: "notice warn dd-vs-standard", testid: "dd-vs-standard" },
-        suited(t("res.ddVsStandard", { best: groupText(ddVsStd.best), bestPct: ddVsStd.bestPct, alt: groupText(ddVsStd.alt), altPct: ddVsStd.altPct, diffPct: ddVsStd.diffPct })),
-      ),
-    );
-  } else {
-    const warn = ddOnlyWarning(a);
-    if (warn) body.append(h("p", { class: "notice warn", testid: "dd-only" }, suited(t("res.ddOnly", { best: groupText(warn.best), alt: groupText(warn.alt) }))));
+  const favourite = openCardsFavourite(a);
+  if (favourite) {
+    const params = { card: groupText(favourite.cards), pct: favourite.pct, best: cardText(r.bestCard), bestPct: favourite.bestPct };
+    body.append(h("p", { class: "notice warn open-cards", testid: "open-cards-favourite" }, suited(t("res.openCards", params))));
   }
 
   const stdViolation = e.rules.find((rl) => rl.relation === "against" && rl.ruleId.startsWith("STD-"));
@@ -307,7 +279,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
   const unifiedStd = Boolean(stdViolation && principle.kind === "rule" && principle.rule.ruleId === stdViolation.ruleId);
 
   body.append(
-    h("div", { class: "verdict", testid: "verdict" }, h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
+    h("div", { class: "verdict", testid: "verdict" }, b === "unusual" ? null : h("p", {}, h("strong", {}, suited(renderMsg(e.verdict)))), h("p", {}, suited(renderMsg(e.defeat))), h("p", {}, suited(renderMsg(e.best)))),
     ...(!defeatOnly && r.pDefBest <= 0.05 ? [h("p", { class: "notice low-defeat", testid: "low-defeat-note" }, t("res.lowDefeat"))] : []),
     ...(stdViolation && !unifiedStd
       ? [
@@ -345,7 +317,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
       "fold-why",
       false,
       h("h3", {}, t("res.cardNote")),
-      h("p", { testid: "card-note" }, suited(e.cardAdvice ? renderMsg(e.cardAdvice) : t("res.cardOk"))),
+      h("p", { testid: "card-note" }, suited(e.cardAdvice ? renderMsg(e.cardAdvice) : b === "unusual" ? lossText : t("res.cardOk"))),
       e.signal ? h("p", { testid: "signal-note" }, renderMsg(e.signal)) : null,
       h("h3", {}, t("res.textbook")),
       textbook(a, userCard),

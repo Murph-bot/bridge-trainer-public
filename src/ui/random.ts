@@ -1,10 +1,13 @@
 import { rotateDeal, seatAfter, sameSide, transposeToWest } from "../engine/contract.ts";
-import { analyse as handInfo, satisfies } from "../engine/hand.ts";
+import { naturalTurn } from "../engine/constraints.ts";
+import { analyse as handInfo, featureHolds, satisfies } from "../engine/hand.ts";
 import { makeRng } from "../engine/dealer.ts";
 import type { Rng } from "../engine/dealer.ts";
 import { candidates, sideVulnerable } from "../engine/matcher.ts";
+import { NATURAL } from "../engine/natural.ts";
 import type { Call, Card, Deal, Rule, Seat, Strain, Suit, SystemFile, Vul } from "../engine/types.ts";
 import { RANKS, SEATS, SUITS } from "../engine/types.ts";
+import { auditAuction } from "./auction-audit.ts";
 import { checkAuction, legalCalls } from "./auction.ts";
 import { sortCards } from "./format.ts";
 
@@ -23,6 +26,8 @@ export interface RandomProblem {
 
 const MAX_CALLS = 48;
 const MAX_ATTEMPTS = 1000;
+/** Slams need far more deals, but all except about one in a hundred are dropped before anybody bids. */
+const MAX_SLAM_ATTEMPTS = 60000;
 
 function shuffledDeal(rng: Rng): Deal {
   const deck: Card[] = SUITS.flatMap((s) => RANKS.map((r) => (r + s) as Card));
@@ -49,21 +54,27 @@ function naturalOpening(hand: Card[], legal: ReadonlySet<Call>): Call {
 
 /**
  * The call a player makes: the highest-priority rule that matches the auction so far, is legal and whose `shows` the
- * hand satisfies (exactly, no hcp slack). With no such rule: a natural opening if nobody has bid, otherwise pass.
+ * hand satisfies (exactly, no hcp slack). System rules come first, then the natural continuations of natural.ts for
+ * calls the system leaves undefined. With neither: a natural opening if nobody has bid, otherwise pass.
  */
-export function chooseCall(system: SystemFile, hand: Card[], auction: readonly Call[], dealer: Seat, vul: Vul): { call: Call; rule: Rule | null } {
+export function chooseCall(systems: Record<Seat, SystemFile>, hand: Card[], auction: readonly Call[], dealer: Seat, vul: Vul): { call: Call; rule: Rule | null } {
   const i = auction.length;
   const seat = seatAfter(dealer, i);
   const passed = auction.some((c, j) => j < i && (i - j) % 4 === 0 && c === "P");
   const legal = new Set(legalCalls(auction));
   const info = handInfo(hand);
-  let best: Rule | null = null;
-  for (const r of candidates(system, { prefix: auction, seatNo: (i % 4) + 1, passed, vul: sideVulnerable(vul, seat) }).values()) {
-    if (!legal.has(r.call) || !satisfies(r.shows, info)) continue;
-    if (!best || r.priority > best.priority) best = r;
-  }
-  if (best) return { call: best.call, rule: best };
+  const pick = (rules: Iterable<Rule>): Rule | null => {
+    let best: Rule | null = null;
+    for (const r of rules) {
+      if (r.neverGenerated || !legal.has(r.call) || !satisfies(r.shows, info)) continue;
+      if (!best || r.priority > best.priority) best = r;
+    }
+    return best;
+  };
+  const covered = candidates(systems[seat], { prefix: auction, seatNo: (i % 4) + 1, passed, vul: sideVulnerable(vul, seat) });
   const opening = auction.every((c) => c === "P");
+  const best = pick(covered.values()) ?? (opening ? null : pick(naturalTurn({ auction, dealer, profiles: systems, vul }).filter((r) => !covered.has(r.call))));
+  if (best) return { call: best.call, rule: best };
   return { call: opening ? naturalOpening(hand, legal) : "P", rule: null };
 }
 
@@ -73,7 +84,7 @@ export function runAuction(deal: Deal, dealer: Seat, vul: Vul, systems: Record<S
   const rules: (string | null)[] = [];
   while (legalCalls(auction).length > 0) {
     const seat = seatAfter(dealer, auction.length);
-    const { call, rule } = auction.length >= MAX_CALLS ? { call: "P" as Call, rule: null } : chooseCall(systems[seat], deal[seat], auction, dealer, vul);
+    const { call, rule } = auction.length >= MAX_CALLS ? { call: "P" as Call, rule: null } : chooseCall(systems, deal[seat], auction, dealer, vul);
     auction.push(call);
     rules.push(rule?.id ?? null);
   }
@@ -126,13 +137,14 @@ export function auctionFlaw(
     if (call === "P" && i >= 2) {
       const pSeat = seatAfter(dealer, i - 2);
       const pRid = rules[i - 2];
+      if (pRid?.startsWith(`${NATURAL}GF.`)) return "passed-forcing";
       const pRule = pRid ? ruleMap(systems[pSeat]).get(pRid) : undefined;
       if (pRule && (pRule.forcing === "GF" || (pRule.forcing === "F1" && auction[i - 1] === "P"))) {
         return "passed-forcing";
       }
     }
 
-    const unboundedPass = call === "P" && (!r || (!r.shows.hcp && r.forcing !== "F1" && r.forcing !== "GF"));
+    const unboundedPass = call === "P" && !rid?.startsWith(NATURAL) && (!r || (!r.shows.hcp && r.forcing !== "F1" && r.forcing !== "GF"));
     if (!unboundedPass) continue;
 
     const info = handInfo(deal[seat]);
@@ -161,7 +173,9 @@ export function auctionFlaw(
 
     if (!partnerBid && !selfBid && oppBid) {
       if (cands.size === 0) {
-        if (info.hcp >= 11 || (info.hcp >= 9 && level <= 2 && maxLen >= 5)) return "uncov-ov";
+        const suit = SUITS.find((s) => info.len[s] >= 5 && !prefix.some((c) => c[1] === s));
+        const wouldBid = suit !== undefined && level <= 2 && (info.len[suit] >= 6 ? info.hcp >= 9 : info.hcp >= 11 && featureHolds(`goodSuit:${suit}`, info));
+        if (info.hcp >= 15 || wouldBid) return "uncov-ov";
       } else {
         if (level === 1 && lastBid !== "1N" && info.hcp >= 15) return "miss-ov";
       }
@@ -195,15 +209,27 @@ export function auctionFlaw(
   return null;
 }
 
+/** One partnership holds the points for a slam. */
+function strongSide(deal: Deal): boolean {
+  const ns = handInfo(deal.N).hcp + handInfo(deal.S).hcp;
+  return ns >= 31 || ns <= 9;
+}
+
+/** A side that has bid passes only for a reason: a rule, or a game already reached. */
+export function unexplainedPass(auction: readonly Call[], rules: readonly (string | null)[]): boolean {
+  return auction.some((call, i) => call === "P" && rules[i] === null && auction.slice(0, i).some((c, j) => (i - j) % 2 === 0 && c !== "P"));
+}
+
 /**
  * Seeded random problem: deal, dealer and vulnerability from the seed, each seat bids by its system (the user's side by
  * `own`, the other by `opps`). Deals whose auction is passed out, is declared by the user's side, or hits a rulebook
- * gap are discarded, and the table is transposed so West always leads (South declares). Same seed, same problem.
+ * gap or that a teacher would mark as a mistake (auction-audit.ts) are discarded, and the table is transposed so West always leads (South declares). `slam` keeps only slam contracts. Same seed, same problem.
  */
-export function generateProblem(seed: number, own: SystemFile, opps: SystemFile): RandomProblem | null {
+export function generateProblem(seed: number, own: SystemFile, opps: SystemFile, slam = false): RandomProblem | null {
   const rng = makeRng(seed);
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < (slam ? MAX_SLAM_ATTEMPTS : MAX_ATTEMPTS); attempt++) {
     const deal = shuffledDeal(rng);
+    if (slam && !strongSide(deal)) continue;
     const dealer = SEATS[rng.int(4)]!;
     const vul = (["none", "NS", "EW", "both"] as Vul[])[rng.int(4)]!;
     const mine: Seat = rng.int(2) === 0 ? "N" : "E";
@@ -211,7 +237,9 @@ export function generateProblem(seed: number, own: SystemFile, opps: SystemFile)
     const { auction, rules } = runAuction(deal, dealer, vul, systems);
     const { contract, leader } = checkAuction(auction, dealer);
     if (!contract || !leader || sameSide(contract.declarer, mine)) continue;
-    if (auctionFlaw(deal, dealer, vul, systems, auction, rules) !== null) continue;
+    if (slam && contract.level < 6) continue;
+    if (unexplainedPass(auction, rules)) continue;
+    if (auctionFlaw(deal, dealer, vul, systems, auction, rules) !== null || auditAuction({ deal, dealer, auction }).length > 0) continue;
     const t = transposeToWest(dealer, vul, leader);
     const tDeal = rotateDeal(deal, t.shift);
     return { seed, deal: tDeal, dealer: t.dealer, vul: t.vul, auction, leader: t.leader, hand: tDeal.W, rules };

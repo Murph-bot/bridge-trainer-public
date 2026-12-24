@@ -1,0 +1,40 @@
+{
+  "doc": "Which suits a student may normally lead from. For each suit of the leader, the first row that fits decides: lead = a normal lead; risky = normal, but a quiet lead is as good when no suit is a lead; quiet = normal when no suit is a lead; spare = normal only when no suit is a lead or risky; avoid = only when none of these is there; last = only when nothing else is left. `contract` is suit, nt or slam_nt. `role` is who bid the suit: partner, trump, opponents or side (nobody, or the leader); left out, any role. `holding` is a regular expression on the ranks, high to low (T = ten). `longest` asks for the longest suit that the opponents did not bid. `features` asks for one of the auction features of lead-rules.json. The card within the suit comes from the partnership's card table. Double dummy then ranks the normal leads; it cannot put another lead on top.",
+  "suits": [
+    { "contract": "suit", "role": "partner", "holding": ".", "verdict": "lead", "why": "Partner's suit." },
+    { "contract": "suit", "role": "trump", "holding": "^.$", "verdict": "avoid", "why": "A singleton trump can kill partner's trump holding." },
+    { "contract": "suit", "role": "trump", "holding": "^[T2-9]+$", "features": ["responder_preferred_second_suit", "grand_slam"], "verdict": "lead", "why": "Small trumps stop ruffs in dummy, or give nothing away against a grand slam." },
+    { "contract": "suit", "role": "trump", "holding": "^[AT2-9][T2-9]+$", "verdict": "quiet", "why": "A quiet trump when every side suit is dangerous to lead." },
+    { "contract": "suit", "role": "trump", "holding": ".", "verdict": "avoid", "why": "A trump honour can take a trick on its own." },
+    { "contract": "suit", "holding": "^[KQ]$", "verdict": "avoid", "why": "A singleton king or queen." },
+    { "contract": "suit", "role": "side", "holding": "^.$", "verdict": "lead", "why": "A singleton, for a ruff." },
+    { "contract": "suit", "role": "opponents", "holding": "^.$", "verdict": "lead", "why": "A singleton in a suit that the opponents bid, for a ruff." },
+    { "contract": "suit", "role": "side", "holding": "^(AK|KQ|QJ|JT)", "verdict": "lead", "why": "Touching honours." },
+    { "contract": "suit", "role": "opponents", "holding": "^(AK|KQJ)", "verdict": "lead", "why": "The top of a solid sequence, even in a suit that the opponents bid." },
+    { "contract": "suit", "role": "opponents", "holding": "^(KQT|QJT|QJ9|JT9)", "verdict": "spare", "why": "A strong sequence in a suit that the opponents bid." },
+    { "contract": "suit", "holding": "^A", "verdict": "last", "why": "An ace without the king; if forced, the ace itself and never a small card." },
+    { "contract": "suit", "holding": "^[KQJ].$", "verdict": "avoid", "why": "An honour doubleton." },
+    { "contract": "suit", "role": "side", "holding": "^KJ[2-9]", "verdict": "spare", "why": "A broken king-jack holding." },
+    { "contract": "suit", "role": "side", "holding": "^[KQ]", "verdict": "risky", "why": "Away from a king or a queen in an unbid suit." },
+    { "contract": "suit", "role": "side", "holding": ".", "verdict": "lead", "why": "An unbid suit." },
+    { "contract": "suit", "role": "opponents", "holding": "^[T2-9]+$", "verdict": "spare", "why": "Small cards through a suit that the opponents bid." },
+    { "contract": "suit", "holding": ".", "verdict": "avoid", "why": "An honour in a suit that the opponents bid." },
+
+    { "contract": "slam_nt", "holding": "^(AK|KQ|QJ|JT|T9).", "verdict": "lead", "why": "A safe sequence." },
+    { "contract": "slam_nt", "holding": "^[T2-9]{2,}$", "verdict": "lead", "why": "A quiet lead gives declarer nothing." },
+    { "contract": "slam_nt", "holding": ".", "verdict": "avoid", "why": "Leading from an honour can give the slam away." },
+
+    { "contract": "nt", "role": "partner", "holding": ".", "verdict": "lead", "why": "Partner's suit." },
+    { "contract": "nt", "role": "opponents", "holding": "^(AKQ|AKJT|KQJT)", "verdict": "lead", "why": "A solid suit, even if the opponents bid it." },
+    { "contract": "nt", "role": "opponents", "holding": "^(AKJ|KQJ|KQT|QJT|QJ9|JT9)", "verdict": "spare", "why": "A strong sequence in a suit that the opponents bid." },
+    { "contract": "nt", "role": "opponents", "holding": "^[T2-9]{3,}$", "verdict": "spare", "why": "Small cards in a suit that the opponents bid." },
+    { "contract": "nt", "role": "opponents", "holding": ".", "verdict": "avoid", "why": "A suit that the opponents bid." },
+    { "contract": "nt", "holding": "^(AKQ|AKJ|KQJ|KQT|QJT|QJ9|JT9|JT8)", "verdict": "lead", "why": "A three-card sequence." },
+    { "contract": "nt", "holding": "^AQJ$", "verdict": "avoid", "why": "Ace, queen, jack alone." },
+    { "contract": "nt", "holding": "^.{4,}$", "longest": true, "verdict": "lead", "why": "Fourth best from the longest suit." },
+    { "contract": "nt", "holding": "^.{4,}$", "verdict": "spare", "why": "Another four-card suit." },
+    { "contract": "nt", "holding": "^((KQ|QJ|JT).|[T2-9]{2,})$", "verdict": "spare", "why": "A short suit, when the long suits are taken." },
+    { "contract": "nt", "role": "side", "holding": "^[KQJ][T2-9]{2}$", "verdict": "spare", "why": "Three cards to an honour in an unbid suit." },
+    { "contract": "nt", "holding": ".", "verdict": "avoid", "why": "A short suit with an honour." }
+  ]
+}
