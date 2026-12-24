@@ -1,3 +1,4 @@
+import teachingRaw from "../../data/auction-teaching.json";
 import type { Call, ConstraintSet, Range, Rule, SystemFile } from "./types.ts";
 import { SUITS } from "./types.ts";
 
@@ -9,10 +10,15 @@ interface Entry {
 
 /** data/auction-teaching.json: what the auction generator changes in a system file. */
 export interface Teaching {
+  /** Combined high-card points that a partnership needs. */
+  points: { game: number; smallSlam: number; grandSlam: number };
   tighten: (Entry & { ids: string; shows: ConstraintSet })[];
   skip: (Entry & { ids: string })[];
   add: (Entry & { id: string; auction: string[]; call: Call; shows: ConstraintSet; forcing: string; priority: number })[];
 }
+
+export const TEACHING = teachingRaw as unknown as Teaching;
+export const POINTS = TEACHING.points;
 
 const meet = (a: Range | undefined, b: Range | undefined): Range | undefined => (a && b ? [Math.max(a[0], b[0]), Math.min(a[1], b[1])] : (a ?? b));
 

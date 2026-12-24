@@ -37,6 +37,7 @@ describe("the suggested lead is one that students learn", () => {
     ["fourth best from the longest suit against 3NT", "K8 ♠ Q9642 ♥ 753 ♦ J84 ♣", "1N P 3N P P P", "S", ["4H"]],
     ["no unsupported ace, no king from Kx against a suit game", "A864 ♠ K3 ♥ 9542 ♦ Q85 ♣", "1H P 2H P 4H P P P", "S", ["5C", "5D"]],
     ["ace from ace-king", "AK74 ♠ 62 ♥ J853 ♦ Q94 ♣", "1H P 2H P 4H P P P", "S", ["3D", "4C", "AS"]],
+    ["the other major that the Stayman bidder showed is not unbid", "J653 ♠ J974 ♥ QT2 ♦ Q2 ♣", "1N P 2C P 2H P 3N P P P", "S", ["2D"]],
     ["the ace, never a small card under it, in partner's suit", "A843 ♠ 63 ♥ T7532 ♦ 85 ♣", "1S 2H P 4H P P P", "E", ["7D", "8C", "AS"]],
     ["the king of our own suit after they cue bid it", "J54 ♠ A96 ♥ QT ♦ KQ874 ♣", "P 1C 2C P 2H P P P", "S", ["4S", "KC"]],
     ["a quiet lead against 6NT", "K85 ♠ QT4 ♥ 98632 ♦ 74 ♣", "2N P 6N P P P", "S", ["7C", "8D"]],
@@ -46,6 +47,19 @@ describe("the suggested lead is one that students learn", () => {
     expect(possibleBest(problem(hand, auction, dealer)).filter((c) => !allowed.includes(c))).toEqual([]);
   });
 
+  const allowed: [string, string, string, Seat, string[]][] = [
+    ["a small trump, when every side suit is headed by a king", "K83 ♠ 764 ♥ K95 ♦ K742 ♣", "1H P 2H P 4H P P P", "S", ["6H", "3S", "5D", "2C"]],
+    ["the ace from ace-king in dummy's suit", "754 ♠ 62 ♥ AK8 ♦ J9742 ♣", "1D P 1H P 2H P 4H P P P", "N", ["AD"]],
+    ["a singleton in their suit", "J754 ♠ 632 ♥ 8 ♦ J9742 ♣", "1D P 1H P 2H P 4H P P P", "N", ["8D"]],
+    ["the top of a solid suit that they bid, against 3NT", "AKQJ ♠ 62 ♥ J8543 ♦ 74 ♣", "1S P 2C P 2N P 3N P P P", "S", ["AS"]],
+  ];
+  it.each(allowed)("allows %s", (_name, hand, auction, dealer, cards) => {
+    expect(possibleBest(problem(hand, auction, dealer))).toEqual(expect.arrayContaining(cards));
+  });
+  it("does not lead a trump when a side suit is safe", () => {
+    expect(possibleBest(problem("K83 ♠ 764 ♥ J9742 ♦ K5 ♣", "1H P 2H P 4H P P P", "S")).filter((c) => c[1] === "H")).toEqual([]);
+  });
+
   const p = problem("A864 ♠ K3 ♥ 9542 ♦ Q85 ♣", "1H P 2H P 4H P P P", "S");
   it("an unusual lead that wins with all cards open is named, rated at most 60%, and not suggested", () => {
     const { rated } = rate(p, (c) => c === "AS", "AS");
@@ -53,6 +67,13 @@ describe("the suggested lead is one that students learn", () => {
     expect(rated.options.filter((o) => o.unusual).flatMap((o) => o.cards)).toContain("AS");
     expect(rated.ratingPct).toBe(60);
     expect(rated.decision!.userStatus).toBe("unusual");
+  });
+  it("names an unusual lead that does better with open cards only when the gap is more than noise", () => {
+    const openCards = (extra: number) => rate(p, (c, deal) => deal < (c === "AS" ? 8 + extra : 8)).rated.decision!.openCards;
+    expect(openCards(10)).toBe("AS");
+    expect(openCards(0)).toBeNull();
+    // One deal in twenty more is five points, but only one standard error.
+    expect(openCards(1)).toBeNull();
   });
   it("double dummy still chooses between the normal leads", () => {
     expect(rate(p, (c) => c[1] === "D").rated.bestCard[1]).toBe("D");

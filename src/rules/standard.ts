@@ -3,7 +3,7 @@ import { SUITS } from "../engine/types.ts";
 import { sortedRanks } from "./engine.ts";
 import type { LeadContext } from "./types.ts";
 
-const VERDICTS = ["lead", "spare", "avoid", "last"] as const;
+const VERDICTS = ["lead", "risky", "quiet", "spare", "avoid", "last"] as const;
 type Verdict = (typeof VERDICTS)[number];
 type Role = "partner" | "trump" | "opponents" | "side";
 type ContractKind = "suit" | "nt" | "slam_nt";
@@ -48,7 +48,7 @@ export function leadStandings(ctx: LeadContext, rows: readonly StandardRow[], ag
   const { hand, roles, trump, contract } = ctx;
   const kind: ContractKind = ctx.contractType === "suit" ? "suit" : contract.level >= 6 ? "slam_nt" : "nt";
   const ranksOf = (s: Suit): Rank[] => sortedRanks(hand.filter((c) => c[1] === s).map((c) => c[0] as Rank));
-  const theirs = (s: Suit): boolean => roles.opponents.includes(s) || roles.transfer === s;
+  const theirs = (s: Suit): boolean => roles.opponents.includes(s) || roles.transfer === s || roles.staymanOther === s;
   const roleOf = (s: Suit): Role => (s === trump ? "trump" : theirs(s) ? "opponents" : roles.partner.includes(s) ? "partner" : "side");
   const held = SUITS.filter((s) => ranksOf(s).length > 0);
   const longest = Math.max(0, ...held.filter((s) => !theirs(s)).map((s) => ranksOf(s).length));
@@ -67,7 +67,9 @@ export function leadStandings(ctx: LeadContext, rows: readonly StandardRow[], ag
     return row.verdict;
   };
   const verdicts = new Map(held.map((s) => [s, verdict(s)]));
-  const suits = VERDICTS.map((v) => held.filter((s) => verdicts.get(s) === v)).find((x) => x.length > 0)!;
+  const has = (v: Verdict): boolean => held.some((s) => verdicts.get(s) === v);
+  const normal: Verdict[] = has("lead") ? ["lead", "risky"] : has("risky") ? ["risky", "quiet"] : has("quiet") || has("spare") ? ["quiet", "spare"] : has("avoid") ? ["avoid"] : ["last"];
+  const suits = held.filter((s) => normal.includes(verdicts.get(s)!));
 
   const out = new Map<Card, Standing>(hand.map((c) => [c, "unusual"]));
   for (const s of suits) {

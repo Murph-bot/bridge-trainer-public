@@ -1,5 +1,6 @@
 import { finalContract, isBid, sameSide, seatAfter } from "../engine/contract.ts";
 import { analyse, featureHolds, shapeClass } from "../engine/hand.ts";
+import { POINTS } from "../engine/teaching.ts";
 import type { HandInfo } from "../engine/hand.ts";
 import { SEATS, SUITS } from "../engine/types.ts";
 import type { Seat, Strain, Suit } from "../engine/types.ts";
@@ -38,7 +39,7 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
     add((oStrain === "C" || oStrain === "D") && o.len[oStrain] < 3, "short minor opened");
     add(balanced(o) && o.hcp >= 15 && o.hcp <= 17, "missed 1NT opening");
   } else if (!(oLevel === 2 && oStrain === "C")) {
-    add(o.len[oStrain] < (oLevel === 2 ? 5 : 7), "preempt too short");
+    add(oLevel === 2 ? o.len[oStrain] !== 6 : o.len[oStrain] < 7, "preempt of the wrong length");
     add(!holds(o, `goodSuit:${oStrain}`), "preempt on a poor suit");
   }
   for (const c of calls.slice(0, opening.i)) add(info[c.seat].hcp >= 13, "opening hand passed");
@@ -65,7 +66,12 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
     if (partner.length === 1 && mine.length === 0 && theirs.length === 0 && partner[0]!.call[0] === "1" && partner[0]!.call[1] !== "N") {
       const s = partner[0]!.call[1] as Suit;
       add(call === "P" && h.hcp >= 6, "response missed");
+      add(isBid(call) && call[1] !== s && h.hcp < 5, "response too weak");
       add(isBid(call) && call[1] === s && h.len[s] < (s === "S" || s === "H" ? 3 : 4), "raise without support");
+    }
+    // A first raise after an opponent's bid. A preempt, or two suits shown with one bid, promises more length and is left out.
+    if (isBid(call) && mine.length === 0 && theirs.length > 0 && partner.length === 1 && partner[0]!.call[0] === "1" && partner[0]!.call[1] === call[1] && call[1] !== "N") {
+      add(h.len[call[1] as Suit] < 3, "competitive raise without support");
     }
     if (isBid(call) && call[1] !== "N" && partner.length > 0 && partner.at(-1)!.call[1] === call[1] && Number(call[0]) >= 4) {
       const s = call[1] as Suit;
@@ -83,12 +89,19 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
   const contested = bids.some((b) => !sameSide(b.seat, contract.declarer)) || auction.includes("X");
   const game = level >= (strain === "N" ? 3 : strain === "S" || strain === "H" ? 4 : 5);
   const fit = strain === "N" ? 0 : d.len[strain] + y.len[strain];
+  /** Exactly enough for game, but the player who passed below it had a minimum for the bids so far and no ninth trump. */
+  const stoppedOnMinimum = (): boolean => {
+    const end = bids.at(-1)!;
+    const passer = seatAfter(end.seat, 2);
+    const max = passer !== opening.seat ? 7 : opening.call === "1N" ? 16 : 13;
+    return fit < 9 && info[passer].hcp <= max;
+  };
   const preempted = oLevel >= 2 && oStrain !== "N" && !(oLevel === 2 && oStrain === "C") && sameSide(opening.seat, contract.declarer);
-  add(!game && hcp >= 26, "missed game");
-  add(level >= 6 && hcp < 30, "slam without the points");
+  add(!game && hcp >= POINTS.game && !(hcp === POINTS.game && stoppedOnMinimum()), "missed game");
+  add(level >= 6 && hcp < POINTS.smallSlam - 3, "slam without the points");
   const aces = [d, y].reduce((n, h) => n + SUITS.filter((s) => h.by[s].includes("A")).length, 0);
   add(level >= 6 && aces < level - 3, "slam off the aces");
-  add(level < 6 && hcp >= 34, "missed slam");
+  add(level < 6 && hcp >= POINTS.smallSlam, "missed slam");
   add(game && level < 6 && strain === "N" && hcp < 23, "thin 3NT");
   add(game && level < 6 && strain !== "N" && hcp < 20 && fit < 10, "thin suit game");
   add(strain !== "N" && fit < 7 && !(level === 1 || preempted), "no trump fit");
@@ -104,7 +117,7 @@ export function auditAuction(p: Pick<RandomProblem, "deal" | "dealer" | "auction
     for (const s of ["S", "H"] as const) {
       const both = d.len[s] + y.len[s];
       add(strain !== s && !preempted && both >= 8 && !opened && Math.min(d.len[s], y.len[s]) >= 4, "missed 4-4 major fit");
-      add(strain !== "S" && strain !== "H" && !preempted && level < 6 && Math.max(d.len[s], y.len[s]) >= 6 && both >= 8, "six-card major not played");
+      add(strain !== "S" && strain !== "H" && !preempted && Math.max(d.len[s], y.len[s]) >= 6 && both >= 8, "six-card major not played");
     }
   }
   // A strong defender who never spoke.

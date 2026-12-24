@@ -185,7 +185,10 @@ export function deriveFeatures(inp: FeatureInput): Derived {
   for (const f of F) if (!named.has(f)) throw new Error(`feature ${f} missing from FEATURE_NAMES`);
 
   const declSecond = suitsOf(bySeat(declarer))[1] ?? null;
-  const bidSuits = new Set<Suit>([...suitsOf(bids), ...(transferSuit ? [transferSuit] : [])]);
+  // Stayman, a major in reply, then notrump: the Stayman bidder has the other major.
+  const reply = opener2?.strain;
+  const staymanOther: Suit | null = (reply === "H" || reply === "S") && declBids.find((b) => b.seat === resp1!.seat && b.i > opener2!.i)?.strain === "N" ? (reply === "H" ? "S" : "H") : null;
+  const bidSuits = new Set<Suit>([...suitsOf(bids), ...(transferSuit ? [transferSuit] : []), ...(staymanOther ? [staymanOther] : [])]);
   const roles: SuitRoles = {
     partner: partnerSuits,
     dummy: dummySuits,
@@ -199,6 +202,7 @@ export function deriveFeatures(inp: FeatureInput): Derived {
     transfer: transferSuit,
     shownAce,
     staymanMajor: stayman && (opener2?.strain === "H" || opener2?.strain === "S") ? (opener2.strain as Suit) : null,
+    staymanOther,
   };
   return { features: F, roles };
 }

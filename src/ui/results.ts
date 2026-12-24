@@ -144,9 +144,10 @@ function band(a: Analysis, userCard: Card): "best" | "good" | "mid" | "bad" | "u
 
 /** An unusual lead that beats the suggested one with all four hands open: shown so that the student learns why it is not suggested. */
 export function openCardsFavourite(a: Analysis): { cards: Card[]; pct: string; bestPct: string } | null {
+  const card = a.explanation.decision?.openCards;
   const best = a.rate.options[0];
-  const top = a.rate.options.filter((o) => o.unusual).sort((x, y) => y.pDef - x.pDef)[0];
-  if (!best || !top || top.pDef - best.pDef < 0.01) return null;
+  const top = card && a.rate.options.find((o) => o.cards.includes(card));
+  if (!best || !top) return null;
   return { cards: top.cards, pct: pct(top.pDef), bestPct: pct(best.pDef) };
 }
 

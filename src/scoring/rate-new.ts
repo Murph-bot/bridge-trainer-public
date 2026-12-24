@@ -7,7 +7,7 @@ import type { LeadConfig, Metric } from "../lead/config.ts";
 import type { CompiledRule } from "../rules/engine.ts";
 import type { Standing } from "../rules/standard.ts";
 import type { LeadContext, RuleHit, Scoring } from "../rules/types.ts";
-import { decide, ratings, summarise } from "./decide.ts";
+import { decide, pairedSe, ratings, summarise } from "./decide.ts";
 import type { Decision, DecisionInput } from "./decide.ts";
 
 export interface OptionTricks {
@@ -133,6 +133,8 @@ export interface DecisionInfo {
   /** DD-best minus the user's option, in metric units (P(defeat) fraction, tricks or IMPs), and the standard error of that gap. */
   gap: number;
   gapSe: number;
+  /** The unusual lead that beats the contract more often than `top` with all cards open, by at least a point and by more than the noise; null when none does. */
+  openCards: Card | null;
 }
 
 /** Rule ids whose weighted recommendation favours option `a` over option `b`, strongest first. */
@@ -166,6 +168,12 @@ export function rateNew(rater: Rater, userCard: Card, o: { ctx: LeadContext; sco
   const userStatus = userIdx === top ? "top" : d.noise[userIdx]! ? "noise" : rater.standingOf(options[userIdx]!) === "unusual" ? "unusual" : "outside";
   const ruleIds = userStatus === "top" ? (userIdx === d.best ? [] : favouring(inp, params.weightOf, userIdx, d.best)) : userStatus === "noise" ? favouring(inp, params.weightOf, top, userIdx) : [];
   const terms = d.ruleTerm;
+  const defeats = (i: number): number[] => Array.from(rater.tricks(options[i]!), (t) => (t >= rater.need ? 1 : 0));
+  const pDef = (i: number): number => rowOf.get(options[i]!.cards)!.pDef;
+  const openCards = options
+    .map((_, i) => i)
+    .filter((i) => rater.standingOf(options[i]!) === "unusual" && pDef(i) - pDef(top) >= Math.max(0.01, params.noiseK * pairedSe(defeats(i), defeats(top))))
+    .sort((a, b) => pDef(b) - pDef(a))[0];
   const [lo, hi] = [Math.min(...terms), Math.max(...terms)];
   const sDD = Math.min(1, Math.max(0, 1 - d.gap[userIdx]! / L));
   return {
@@ -192,6 +200,7 @@ export function rateNew(rater: Rater, userCard: Card, o: { ctx: LeadContext; sco
       sigma: d.sigma,
       gap: d.gap[userIdx]!,
       gapSe: d.gapSe[userIdx]!,
+      openCards: openCards === undefined ? null : repCard(openCards),
     },
   };
 }

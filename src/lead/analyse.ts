@@ -47,6 +47,8 @@ export interface AnalyseSettings {
   defeatOnly?: boolean;
   /** Force the AK-proof filter on (slams only) or off; leave undefined to apply it for slams with control bids or when `disciplined`. */
   akProof?: boolean;
+  /** Read calls that no system rule covers with natural.ts (default). The evaluation turns it off to repeat the published measurement. */
+  natural?: boolean;
 }
 
 export const DEFAULT_SETTINGS: AnalyseSettings = { deals: 250, seed: 1, dealTimeoutMs: 10000, disciplined: false };
@@ -114,7 +116,7 @@ export function prepare(p: LeadProblem, s: AnalyseSettings, book: Rulebook = def
   const leader = openingLeader(contract);
   if (p.hand.length !== 13 || new Set(p.hand).size !== 13) throw new Error("the leader needs 13 distinct cards");
   if (!p.hand.includes(p.userCard)) throw new Error(`lead ${p.userCard} is not in the leader's hand`);
-  const inferInput = { auction: p.auction, dealer: p.dealer, leader, profiles: p.profiles, vul: p.vul, natural: true };
+  const inferInput = { auction: p.auction, dealer: p.dealer, leader, profiles: p.profiles, vul: p.vul, natural: s.natural ?? true };
   const matched = matchCalls(inferInput);
   const ctx = deriveContext({ hand: p.hand, auction: p.auction, dealer: p.dealer, vul: p.vul, scoring: p.scoring, disciplined: s.disciplined, matched }, book.config);
   const constraints = p.constraintsOverride ?? inferConstraints(inferInput);

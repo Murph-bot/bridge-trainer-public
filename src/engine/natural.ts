@@ -1,9 +1,10 @@
+import { POINTS } from "./teaching.ts";
 import type { Call, ConstraintSet, LenCmp, PlayerConstraints, Range, Rule, Seat, Suit } from "./types.ts";
 import { SEATS, SUITS } from "./types.ts";
 
 /**
  * Natural bidding for a turn that no system rule covers: what each partner has shown decides between a trump fit,
- * notrump, an own long suit and a pass. Combined points: 25 for game, 33 for a small slam; a grand slam is left alone.
+ * notrump, an own long suit and a pass. The combined points for game and slam are in data/auction-teaching.json; a grand slam is left alone.
  */
 
 export interface NaturalTurn {
@@ -20,9 +21,7 @@ export interface NaturalTurn {
 /** Prefix of every rule id made here, followed by the rule's `forcing` value and the call. */
 export const NATURAL = "natural.";
 
-const GAME = 25;
-const SLAM = 33;
-const GRAND = 37;
+const { game: GAME, smallSlam: SLAM, grandSlam: GRAND } = POINTS;
 const order = (c: Call): number => Number(c[0]) * 5 + "CDHSN".indexOf(c[1]!);
 const isBid = (c: Call): boolean => /^\d/.test(c);
 const isMajor = (s: string): boolean => s === "S" || s === "H";
@@ -98,8 +97,13 @@ export function naturalRules(t: NaturalTurn): Rule[] {
   const lowest = (s: string): number => [1, 2, 3, 4, 5].find((n) => order(jump(n, s)) > order(last.call)) ?? 6;
 
   const majorFits = (["S", "H"] as const).filter((s) => !theirSuits.includes(s) && (partner.len[s][0] >= 4 || me.len[s][0] >= 4));
+  // A notrump bidder has two cards or more in every suit.
+  const evenShape = players[seatOf(index + 2)].hard.all.some((c) => c.shape === "balanced" || c.shape === "semibalanced") ? 2 : 0;
   /** Length I need in a suit for eight trumps, given what partner has shown. */
-  const need = (s: Suit): number => Math.max(partner.len[s][0] >= 2 ? 2 : 0, 8 - partner.len[s][0]);
+  const need = (s: Suit): number => {
+    const shown = Math.max(partner.len[s][0], evenShape);
+    return Math.max(shown >= 2 ? 2 : 0, 8 - shown);
+  };
   const noFit: ConstraintSet[] = majorFits.map((s) => ({ len: { [s]: [need(s), 13] } }));
 
   // Game reached: leave it, except to put a known eight-card major fit above 3NT.
@@ -120,6 +124,8 @@ export function naturalRules(t: NaturalTurn): Rule[] {
     if (canInvite && !gameForced) add(jump(3, s), 58, { hcp: toInvite, len }, "invite");
     if (!gameForced && lowest(s) === 2 && strain !== s) add(jump(2, s), 56, { hcp: weak, len });
     if (gameForced && lowest(s) <= 3) add(jump(lowest(s), s), 62, { hcp: toGame, len }, "GF");
+    // Partner's 2NT invited with a five-card major: play three of it rather than 2NT.
+    if (invited && strain === "N" && partner.len[s][0] >= 5) add(jump(3, s), 55, { hcp: weak, len });
   }
 
   // Once this side has bid notrump, only the opponents' suits still need a stopper.
@@ -143,11 +149,10 @@ export function naturalRules(t: NaturalTurn): Rule[] {
     }
   }
 
-  // Back to the major that partner bid first, with two cards and nothing better.
+  // Partner has just bid a second suit: back to the first one, a major, with two cards and nothing better.
   for (const s of ["S", "H"] as const) {
-    if (gameForced || partner.len[s][0] !== 5 || strain === s || lowest(s) !== 2) continue;
-    const other = SUITS.includes(strain as Suit) ? (strain as Suit) : undefined;
-    add(jump(2, s), 35, { hcp: weak, len: { [s]: [2, 2], ...(other ? { [other]: [0, 4] } : {}) } });
+    if (gameForced || partner.len[s][0] !== 5 || last.i !== index - 2 || strain === s || strain === "N" || lowest(s) !== 2) continue;
+    add(jump(2, s), 35, { hcp: weak, len: { [s]: [2, 2], [strain]: [0, 4] } });
   }
 
   // Partner showed two suits with one bid (Michaels, unusual 2NT): name the better one.
