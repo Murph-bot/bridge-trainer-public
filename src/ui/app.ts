@@ -25,7 +25,7 @@ import { OPPONENT_SYSTEM, PARTNERSHIP_SYSTEM, profilesFor } from "./systems.ts";
 import { FAMILIES, average, emptyStats, familyOf, loadStats, record, saveStats, weakest } from "./stats.ts";
 import type { Stats } from "./stats.ts";
 import { parseAuctionText, parseHandText } from "./text.ts";
-import { generateSlamProblem, generateThemedProblem, partnerOvercalled, THEMES } from "./themes.ts";
+import { generateThemedProblem, partnerOvercalled, THEMES } from "./themes.ts";
 import type { Theme } from "./themes.ts";
 
 /** First solve of a problem; more deals are added automatically while the two best leads are within noise (lead-config.json "adaptive"). */
@@ -604,15 +604,9 @@ export function mountApp(root: HTMLElement): void {
   /** `tries` > 1 moves on to the next seeds when one gives no usable problem (the explicit "use this seed" path tries one). */
   function loadRandom(first: number, tries = 1, opts: { theme?: Theme; isDaily?: boolean; fromShare?: boolean } = {}): void {
     const theme = opts.theme ?? "all";
-    const p =
-      theme === "slam"
-        ? generateSlamProblem(first, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM)
-        : (() => {
-            let seed = first;
-            let found = generateProblem(seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
-            for (let i = 1; !found && i < tries; i++) found = generateProblem(++seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
-            return found;
-          })();
+    let seed = first;
+    let p = generateProblem(seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM, theme === "slam");
+    for (let i = 1; !p && i < tries; i++) p = generateProblem(++seed, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM, theme === "slam");
     state.isDaily = Boolean(opts.isDaily);
     state.fromShare = Boolean(opts.fromShare);
     if (!p) {

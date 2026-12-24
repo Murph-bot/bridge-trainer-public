@@ -73,7 +73,8 @@ export interface EvalOutput {
 export async function evaluateProblem(t: TestProblem, pool: ChunkRunner, opts: EvalOptions = {}): Promise<EvalOutput> {
   const t0 = performance.now();
   const built = buildProblem(t);
-  const book = defaultRulebook();
+  // The published studies measure the solver, so the teaching rows stay out of the comparison.
+  const book = { ...defaultRulebook(), standard: undefined };
   const settings: AnalyseSettings = { ...DEFAULT_SETTINGS, seed: opts.seed ?? DEFAULT_SETTINGS.seed, ...built.settings };
   const items = (["IMP", "MP"] as const).map((scoring) => {
     const p = { ...built.problem, scoring };

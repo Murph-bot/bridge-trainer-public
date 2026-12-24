@@ -350,8 +350,8 @@ describe("standard opening-lead rules (STD-001..STD-017)", () => {
     const ntAQJ3 = evalHand("1N P 3N P P P", "AQJ ♠ 8732 ♥ 954 ♦ 732 ♣");
     expect(hitOf(ntAQJ3, "STD-004").map((h) => h.kind)).toEqual(["avoid"]);
 
-    const ntAQJ3Partner = evalHand("1S 2S 3N P P P", "AQJ ♠ 8732 ♥ 954 ♦ 732 ♣");
-    // In 1S-2S-3N, North opened 1S, East (partner) overcalled 2S -> partner bid spades!
+    const ntAQJ3Partner = evalHand("1D 1S 3N P P P", "AQJ ♠ 8732 ♥ 954 ♦ 732 ♣");
+    // East, the leader's partner, overcalled 1S.
     expect(hitOf(ntAQJ3Partner, "STD-004")).toEqual([]);
   });
 

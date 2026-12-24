@@ -80,6 +80,7 @@ export function buildExplanation(
       ? d.ruleIds.length > 0 ? "explain.verdict.noiseRule" : "explain.verdict.ddBest"
       : d.userStatus === "noise"
         ? d.ruleIds.length > 0 ? "explain.verdict.noiseBehind" : "explain.verdict.noiseTie"
+        : d.userStatus === "unusual" ? "explain.verdict.unusual"
         : rate.ratingPct >= 80 ? "explain.verdict.close" : rate.ratingPct >= 50 ? "explain.verdict.mid" : "explain.verdict.worse"
     : bestIsUser ? "explain.verdict.best" : rate.equalBest ? "explain.verdict.equalBest" : rate.sDD >= 0.8 ? "explain.verdict.close" : rate.sDD >= 0.5 ? "explain.verdict.mid" : "explain.verdict.worse";
   const bestForVerdict = d && d.userStatus === "top" ? d.ddBest : rate.bestCard;
@@ -106,6 +107,8 @@ export function buildExplanation(
     if (r.relation !== "other" && r.relation !== "avoidOther" || rules.length < 12) rules.push(r);
   }
   const agreed = rate.cardPenalty;
+  const unusual = d?.userStatus === "unusual";
+  const normalSuit = rate.options.some((o) => !o.unusual && o.cards.some((c) => c[1] === userCard[1]));
   const notes: MsgRef[] = [];
   if (sample.n < FEW_DEALS) notes.push({ key: "explain.note.fewDeals", params: { n: sample.n, min: FEW_DEALS } });
   if (sample.timedOut) notes.push({ key: "explain.note.timedOut", params: { n: sample.n } });
@@ -117,9 +120,9 @@ export function buildExplanation(
   return {
     verdict: { key: verdictKey, params: { card: userCard, best: bestForVerdict, rules: rulesParam } },
     defeat: { key: "explain.defeat", params: { card: userCard, pDefPct: pct(rate.pDefUser), eDef: trunc(rate.eDefUser), n: rate.n } },
-    best: { key: "explain.best", params: { card: rate.bestCard, user: userCard, pDefPct: pct(rate.pDefBest), eDef: trunc(rate.eDefBest), loss: trunc(rate.lossUser), unit } },
+    best: { key: unusual ? "explain.bestNormal" : "explain.best", params: { card: rate.bestCard, user: userCard, pDefPct: pct(rate.pDefBest), eDef: trunc(rate.eDefBest), loss: trunc(rate.lossUser), unit } },
     rules,
-    cardAdvice: agreed.applied && agreed.agreedCard ? { key: "explain.card.wrongCard", params: { card: userCard, agreed: agreed.agreedCard, source: agreed.agreed?.source ?? "partnership" } } : null,
+    cardAdvice: agreed.applied && agreed.agreedCard && normalSuit ? { key: "explain.card.wrongCard", params: { card: userCard, agreed: agreed.agreedCard, source: agreed.agreed?.source ?? "partnership" } } : null,
     signal: leadSignal(ctx, userCard, PARTNERSHIP_SIGNALS),
     biases: rate.biases.map((b) => ({ key: `explain.bias.${b.id}`, params: { pdefPoints: b.pdefPoints, edefTricks: b.edefTricks } })),
     notes,
@@ -130,8 +133,8 @@ export function buildExplanation(
 
 export const EXPLAIN_KEYS = [
   "explain.verdict.best", "explain.verdict.equalBest", "explain.verdict.close", "explain.verdict.mid", "explain.verdict.worse",
-  "explain.verdict.ddBest", "explain.verdict.noiseRule", "explain.verdict.noiseBehind", "explain.verdict.noiseTie",
-  "explain.defeat", "explain.best", "explain.card.wrongCard", "explain.signal.ntAce", "explain.signal.ntKing", "explain.signal.attitude",
+  "explain.verdict.ddBest", "explain.verdict.noiseRule", "explain.verdict.noiseBehind", "explain.verdict.noiseTie", "explain.verdict.unusual",
+  "explain.defeat", "explain.best", "explain.bestNormal", "explain.card.wrongCard", "explain.signal.ntAce", "explain.signal.ntKing", "explain.signal.attitude",
   "explain.bias.B1", "explain.bias.B3", "explain.bias.B4", "explain.bias.B5",
   "explain.note.fewDeals", "explain.note.timedOut", "explain.note.relaxed", "explain.note.unmatchedCalls", "explain.note.sample",
   "explain.note.adaptive", "explain.note.capped",

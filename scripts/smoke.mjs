@@ -106,9 +106,9 @@ try {
 
   await tid("next-btn").click();
   ok((await tid("results").count()) === 0, "next problem clears the result");
-  // A fixed problem: each extra auction round pushes the hand 32px down, so a random one failed by luck.
+  // A fixed problem: each extra auction round pushes the hand 32px down, so a random one failed by luck. Seed 9 has the usual three rounds.
   if (!(await tid("seed-input").isVisible())) await tid("editor-toggle").click();
-  await tid("seed-input").fill("1");
+  await tid("seed-input").fill("9");
   await tid("seed-use-btn").click();
   await page.setViewportSize({ width: 390, height: 844 });
   const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
@@ -125,6 +125,20 @@ try {
   ok((await tid("fold-table").getAttribute("open")) === null, "phone: details fold away under the verdict");
   const next = await tid("next-btn").boundingBox();
   ok(next !== null && next.y + next.height <= 844 + 1, "phone: Next is in thumb reach");
+
+  // West holds A62 764 983 AJ74 after 1NT-3NT: the spade ace scores well with all cards open, but it is not a normal lead.
+  if (!(await tid("seed-input").isVisible())) await tid("editor-toggle").click();
+  await tid("seed-input").fill("36");
+  await tid("seed-use-btn").click();
+  await tid("lead-AS").click();
+  await tid("rating").waitFor({ timeout: 120000 });
+  await settled();
+  ok(((await tid("verdict-band").textContent()) ?? "") === "Unusual lead", "an unusual lead is named as one");
+  ok(parseFloat((await tid("rating").first().textContent()) ?? "10") <= 6, "an unusual lead is rated 6/10 at most");
+  ok(((await tid("open-cards-favourite").textContent()) ?? "").includes("With all four hands open"), "the result says when an unusual lead does better with all cards open");
+  await tid("fold-table").locator("summary").first().click();
+  ok(await tid("lead-table").evaluate((el) => el.getBoundingClientRect().right <= innerWidth), "phone: the leads table fits with its unusual-lead tags");
+  await page.screenshot({ path: `${OUT}/smoke-unusual.png`, fullPage: true });
 
   ok(errors.length === 0, `no console errors${errors.length ? ": " + errors.join(" | ") : ""}`);
 } catch (e) {

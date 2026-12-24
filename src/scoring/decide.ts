@@ -1,3 +1,5 @@
+import type { Standing } from "../rules/standard.ts";
+
 /**
  * Phase 6: double dummy decides, rules only break near-ties (docs/phase6-dd-decides.md).
  *
@@ -21,10 +23,16 @@ export interface DecisionInput {
   contrib: Record<string, number>[];
   /** Size of one unit of P(defeat) in the metric's units (1 for P(defeat) and tricks; lossScale.IMP / lossScale.Pdef for IMPs): scales the sigma floor. */
   unit?: number;
+  /** How a teacher sees each option (rules/standard.ts); omitted = double dummy ranks every lead, as the calibration does. */
+  standing?: Standing[];
+  /** Per "spot" option, the standard option of its suit. */
+  normalOf?: (number | null)[];
 }
 
 export interface DecisionParams {
   noiseK: number;
+  /** An unusual lead is worth at least this much less than the best standard lead, in metric units. */
+  unusualLoss?: number;
   weightOf: (ruleId: string) => number;
   biasOn: (id: string) => boolean;
 }
@@ -83,21 +91,37 @@ export const sigmaFloor = (n: number): number => 0.2 / Math.sqrt(Math.max(1, n))
 const EPS = 1e-12;
 
 /** Options ordered by bias-corrected value, ties by the other metric, then by index. */
-function byValue(value: readonly number[], tie: readonly number[]): number[] {
-  return value.map((_, i) => i).sort((a, b) => value[b]! - value[a]! || tie[b]! - tie[a]! || a - b);
+function byValue(value: readonly number[], tie: readonly number[], first: (i: number) => number = () => 0): number[] {
+  return value.map((_, i) => i).sort((a, b) => value[b]! - value[a]! || first(a) - first(b) || tie[b]! - tie[a]! || a - b);
 }
 
 export function valuesOf(inp: DecisionInput, biasOn: (id: string) => boolean): number[] {
   return inp.means.map((m, i) => m - inp.bias[i]!.reduce((a, x, k) => a + (biasOn(inp.biasIds[k]!) ? x : 0), 0));
 }
 
+/**
+ * Double dummy ranks the standard leads. Another small card of the same suit is never above the agreed one, and an
+ * unusual lead stays `unusualLoss` below the best standard lead however well it scores with all four hands open.
+ */
+function taught(inp: DecisionInput, value: readonly number[], unusualLoss: number): number[] {
+  const { standing, normalOf } = inp;
+  if (!standing) return [...value];
+  const top = Math.max(...value.filter((_, i) => standing[i] === "standard"));
+  return value.map((v, i) => {
+    if (standing[i] === "unusual") return Math.min(v, top - unusualLoss);
+    const normal = normalOf?.[i] ?? null;
+    return normal === null ? v : Math.min(v, value[normal]!);
+  });
+}
+
 export function decide(inp: DecisionInput, p: DecisionParams): Decision {
   const k = inp.means.length;
-  const value = valuesOf(inp, p.biasOn);
-  const best = byValue(value, inp.tieMeans)[0]!;
+  const standardFirst = (i: number): number => (inp.standing && inp.standing[i] !== "standard" ? 1 : 0);
+  const value = taught(inp, valuesOf(inp, p.biasOn), p.unusualLoss ?? 0);
+  const best = byValue(value, inp.tieMeans, standardFirst)[0]!;
   const gap = value.map((v) => value[best]! - v);
   const gapSe = value.map((_, i) => (i === best ? 0 : inp.se[best]![i]!));
-  const noise = value.map((_, i) => i === best || gap[i]! <= EPS + p.noiseK * gapSe[i]!);
+  const noise = value.map((_, i) => i === best || (inp.standing?.[i] !== "unusual" && gap[i]! <= EPS + p.noiseK * gapSe[i]!));
   const ses = gapSe.filter((s, i) => i !== best && s > 0).sort((a, b) => a - b);
   const median = ses.length === 0 ? 0 : ses.length % 2 === 1 ? ses[(ses.length - 1) / 2]! : (ses[ses.length / 2 - 1]! + ses[ses.length / 2]!) / 2;
   const sigma = Math.max(median, (inp.unit ?? 1) * sigmaFloor(inp.n));
@@ -107,9 +131,10 @@ export function decide(inp: DecisionInput, p: DecisionParams): Decision {
     for (const [id, sign] of Object.entries(inp.contrib[i]!)) t += p.weightOf(id) * sign;
     return sigma * t;
   });
+  for (const [i, n] of (inp.normalOf ?? []).entries()) if (n !== null) ruleTerm[i] = Math.min(ruleTerm[i]!, ruleTerm[n]!);
   const score = value.map((v, i) => v + ruleTerm[i]!);
-  const inside = [...Array(k).keys()].filter((i) => noise[i]).sort((a, b) => score[b]! - score[a]! || value[b]! - value[a]! || inp.tieMeans[b]! - inp.tieMeans[a]! || a - b);
-  const outside = byValue(value, inp.tieMeans).filter((i) => !noise[i]);
+  const inside = [...Array(k).keys()].filter((i) => noise[i]).sort((a, b) => score[b]! - score[a]! || standardFirst(a) - standardFirst(b) || value[b]! - value[a]! || inp.tieMeans[b]! - inp.tieMeans[a]! || a - b);
+  const outside = byValue(value, inp.tieMeans, standardFirst).filter((i) => !noise[i]);
   return { value, best, gap, gapSe, noise, sigma, ruleTerm, score, order: [...inside, ...outside] };
 }
 
@@ -121,11 +146,11 @@ export const decideDdOnly = (inp: DecisionInput, biasOn: (id: string) => boolean
  * An identical pair of series (zero standard error) counts as resolved: more deals would not separate them.
  */
 export function topTwoUnresolved(inp: DecisionInput, noiseK: number, biasOn: (id: string) => boolean = () => true): boolean {
-  if (inp.means.length < 2) return false;
   const value = valuesOf(inp, biasOn);
-  const [a, b] = byValue(value, inp.tieMeans);
-  const se = inp.se[a!]![b!]!;
-  return se > 0 && value[a!]! - value[b!]! <= noiseK * se;
+  const [a, b] = byValue(value, inp.tieMeans).filter((i) => !inp.standing || inp.standing[i] === "standard");
+  if (a === undefined || b === undefined) return false;
+  const se = inp.se[a]![b]!;
+  return se > 0 && value[a]! - value[b]! <= noiseK * se;
 }
 
 /** Rating (0..100) of every option from the final ranking: loss against the top, in metric units, scaled by `lossScale`; never rises along the ranking. */

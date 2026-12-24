@@ -1,10 +1,11 @@
 import type { Card, Contract, Vul } from "../engine/types.ts";
 import { declarerVulnerable, defenderScore } from "./duplicate.ts";
-import { biasesFor } from "./rate.ts";
+import { biasesFor, UNUSUAL_MAX_PCT } from "./rate.ts";
 import type { OptionRow, RateResult, Rater } from "./rate.ts";
 import { tieBreakSet, tieBreakWeight } from "../lead/config.ts";
 import type { LeadConfig, Metric } from "../lead/config.ts";
 import type { CompiledRule } from "../rules/engine.ts";
+import type { Standing } from "../rules/standard.ts";
 import type { LeadContext, RuleHit, Scoring } from "../rules/types.ts";
 import { decide, ratings, summarise } from "./decide.ts";
 import type { Decision, DecisionInput } from "./decide.ts";
@@ -14,6 +15,7 @@ export interface OptionTricks {
   rep: Card;
   /** Defence tricks after leading this option, one per deal. */
   tricks: ArrayLike<number>;
+  standing?: Standing;
 }
 
 /** Cards that a rule hit speaks for: a suit-wide recommendation covers every card of the suit in the leader's hand. */
@@ -87,18 +89,27 @@ export function buildDecisionInput(src: DecisionSource): DecisionInput {
   const defeat = options.map((o) => Array.from(o.tricks, (t) => (t >= need ? 1 : 0)));
   const tricks = options.map((o) => Array.from(o.tricks));
   const biasIds = config.biases.map((b) => b.id);
+  const teaching = options.every((o) => o.standing)
+    ? {
+        standing: options.map((o) => o.standing!),
+        normalOf: options.map((o) => {
+          const i = o.standing === "spot" ? options.findIndex((x) => x.standing === "standard" && x.rep[1] === o.rep[1]) : -1;
+          return i < 0 ? null : i;
+        }),
+      }
+    : {};
   const contrib = ruleContrib(options, ctx.hand, src.hits);
   if (metric === "IMP") {
     const { series, bias } = impSeries(src, defeat);
     const tb = config.tieBreak.lossScale;
-    return { ...summarise(series, defeat), biasIds, bias, contrib, unit: tb.IMP / tb.Pdef };
+    return { ...summarise(series, defeat), biasIds, bias, contrib, unit: tb.IMP / tb.Pdef, ...teaching };
   }
   const sum = summarise(metric === "Pdef" ? defeat : tricks, metric === "Pdef" ? tricks : defeat);
   const bias = options.map((o) => {
     const on = new Map(biasesFor(o.rep, ctx, config).map((b) => [b.id, b]));
     return config.biases.map((b) => (on.has(b.id) ? (metric === "Pdef" ? b.pdefPoints / 100 : b.edefTricks) : 0));
   });
-  return { ...sum, biasIds, bias, contrib };
+  return { ...sum, biasIds, bias, contrib, ...teaching };
 }
 
 /** Tie-break parameters for a scoring form: the shared noiseK with that form's weight set (lead-config.json tieBreak.byScoring). */
@@ -114,8 +125,8 @@ export interface DecisionInfo {
   noiseK: number;
   ddBest: Card;
   top: Card;
-  /** The user's option: the top of the ranking, within noise of the DD-best, or clearly behind it. */
-  userStatus: "top" | "noise" | "outside";
+  /** The user's option: the top of the ranking, within noise of the DD-best, clearly behind it, or not a normal lead from the hand. */
+  userStatus: "top" | "noise" | "outside" | "unusual";
   /** Rules that put `top` above the DD-best option (when they differ), or above the user's option (when the user is within noise but not top); strongest first. */
   ruleIds: string[];
   sigma: number;
@@ -141,21 +152,21 @@ export function favouring(inp: DecisionInput, weightOf: (id: string) => number, 
 export function rateNew(rater: Rater, userCard: Card, o: { ctx: LeadContext; scoring: Scoring; config: LeadConfig; rules: readonly CompiledRule[]; metric: Metric; contract: Contract; vul: Vul }): RateResult & { decision: DecisionInfo } {
   const legacy = rater.rate(userCard, { dd: 1, rules: 0 });
   const options = rater.options;
-  const inp = buildDecisionInput({ options: options.map((x) => ({ cards: x.cards, rep: x.rep, tricks: rater.tricks(x) })), need: rater.need, metric: o.metric, ctx: o.ctx, hits: rater.ev.hits, config: o.config, contract: o.contract, vul: o.vul });
+  const inp = buildDecisionInput({ options: options.map((x) => ({ cards: x.cards, rep: x.rep, tricks: rater.tricks(x), standing: rater.standingOf(x) })), need: rater.need, metric: o.metric, ctx: o.ctx, hits: rater.ev.hits, config: o.config, contract: o.contract, vul: o.vul });
   const params = paramsOf(o.config, o.rules, o.scoring);
-  const d: Decision = decide(inp, params);
+  const L = o.config.tieBreak.lossScale[o.metric];
+  const d: Decision = decide(inp, { ...params, unusualLoss: (1 - UNUSUAL_MAX_PCT / 100) * L });
   const userIdx = options.findIndex((x) => x.cards.includes(userCard));
   const top = d.order[0]!;
-  const rate = ratings(d, o.config.tieBreak.lossScale[o.metric]);
+  const rate = ratings(d, L);
   const rowOf = new Map<readonly Card[], OptionRow>(legacy.options.map((r) => [r.cards, r]));
   const rows: OptionRow[] = d.order.map((i) => rowOf.get(options[i]!.cards)!);
   const userRow = rowOf.get(options[userIdx]!.cards)!;
   const repCard = (i: number): Card => rowOf.get(options[i]!.cards)!.card;
-  const userStatus = userIdx === top ? "top" : d.noise[userIdx]! ? "noise" : "outside";
+  const userStatus = userIdx === top ? "top" : d.noise[userIdx]! ? "noise" : rater.standingOf(options[userIdx]!) === "unusual" ? "unusual" : "outside";
   const ruleIds = userStatus === "top" ? (userIdx === d.best ? [] : favouring(inp, params.weightOf, userIdx, d.best)) : userStatus === "noise" ? favouring(inp, params.weightOf, top, userIdx) : [];
   const terms = d.ruleTerm;
   const [lo, hi] = [Math.min(...terms), Math.max(...terms)];
-  const L = o.config.tieBreak.lossScale[o.metric];
   const sDD = Math.min(1, Math.max(0, 1 - d.gap[userIdx]! / L));
   return {
     ...legacy,

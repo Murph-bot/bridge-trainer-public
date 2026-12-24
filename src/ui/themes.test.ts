@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OPPS, SS } from "../engine/test-data.ts";
 import { checkAuction } from "./auction.ts";
-import { generateSlamProblem, generateThemedProblem, matchesTheme, partnerOvercalled, THEMES } from "./themes.ts";
+import { generateThemedProblem, matchesTheme, partnerOvercalled, THEMES } from "./themes.ts";
 
 describe("themed practice sets", () => {
   it("lists all five themes", () => {
@@ -22,23 +22,15 @@ describe("themed practice sets", () => {
     }
   });
 
-  it("slam generator is deterministic and produces feasible level-6+ contracts led by West", () => {
-    const a = generateSlamProblem(17, SS, OPPS);
-    const b = generateSlamProblem(17, SS, OPPS);
-    expect(a).not.toBeNull();
-    expect(b).toEqual(a);
-    const { contract } = checkAuction(a!.auction, a!.dealer);
-    expect(contract!.level).toBeGreaterThanOrEqual(6);
-    let found = 0;
-    for (let seed = 1; seed <= 20; seed++) {
-      const p = generateSlamProblem(seed, SS, OPPS);
-      if (!p) continue;
-      found++;
-      expect(p.leader, `slam seed ${seed}`).toBe("W");
-      expect(checkAuction(p.auction, p.dealer).contract!.declarer, `slam seed ${seed}`).toBe("S");
+  it("the slam set bids real slams, the same one for the same seed", () => {
+    const slam = (seed: number) => generateThemedProblem("slam", seed, SS, OPPS);
+    expect(slam(17)).toEqual(slam(17));
+    for (let seed = 1; seed <= 10; seed++) {
+      const p = slam(seed)!;
+      expect(p, `slam seed ${seed}`).not.toBeNull();
+      expect(checkAuction(p.auction, p.dealer).contract!.level, `slam seed ${seed}`).toBeGreaterThanOrEqual(6);
       expect(p.deal.W, `slam seed ${seed}`).toEqual(p.hand);
     }
-    expect(found).toBeGreaterThan(0);
   });
 
   it("detects partner overcalls accurately", () => {

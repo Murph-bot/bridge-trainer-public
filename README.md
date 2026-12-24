@@ -52,7 +52,7 @@ Then open the URL Vite prints (usually http://localhost:5173).
 
 ## Scoring (phase 6: double dummy decides)
 
-Double dummy ranks the lead options by P(defeat) (IMP contexts, slams) or mean defence tricks (MP contexts). The textbook rules only reorder options that are within `noiseK` paired standard errors of the DD-best one. The old weighted blend is still available (`mode: "blend"`, driven by `data/lead-config.baseline.json`; in the UI, moving the weights slider switches to it). Details: `docs/phase6-dd-decides.md`.
+`data/standard-leads.json` says which leads are normal from the hand; double dummy never puts another lead on top, and an unusual lead is rated at most 60%. Among the normal leads, double dummy ranks the options by P(defeat) (IMP contexts, slams) or mean defence tricks (MP contexts). The textbook rules only reorder options that are within `noiseK` paired standard errors of the DD-best one. The old weighted blend is still available (`mode: "blend"`, driven by `data/lead-config.baseline.json`; in the UI, moving the weights slider switches to it). Details: `docs/phase6-dd-decides.md`.
 
 ### After a new `data/lead-rules.json`
 

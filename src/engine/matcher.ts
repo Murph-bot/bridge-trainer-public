@@ -55,15 +55,44 @@ export interface CandidateQuery {
   vul?: [boolean, boolean];
 }
 
+type Indexed = { rule: Rule; order: number };
+const indexes = new WeakMap<SystemFile, Map<string, Indexed[]>>();
+
+/** Rules by the calls of their pattern; "P*" patterns are keyed by what follows the opening passes. */
+function indexOf(system: SystemFile): Map<string, Indexed[]> {
+  let index = indexes.get(system);
+  if (!index) {
+    index = new Map();
+    for (const [order, rule] of system.rules.entries()) {
+      const key = rule.context.auction.slice(0, -1).join(" ");
+      const list = index.get(key);
+      if (list) list.push({ rule, order });
+      else index.set(key, [{ rule, order }]);
+    }
+    indexes.set(system, index);
+  }
+  return index;
+}
+
+/** The rules whose pattern matches the auction so far, in file order. */
+function matching(system: SystemFile, prefix: readonly string[]): Rule[] {
+  const index = indexOf(system);
+  const found = [...(index.get(prefix.join(" ")) ?? [])];
+  for (let k = 0; k <= prefix.length; k++) {
+    found.push(...(index.get(["P*", ...prefix.slice(k)].join(" ")) ?? []));
+    if (prefix[k] !== "P") break;
+  }
+  return found.sort((a, b) => a.order - b.order).map((x) => x.rule);
+}
+
 /**
  * Most specific rule per call (ties: higher priority). The Map keeps first-appearance order of each call,
  * which fixes the order of siblings.
  */
 export function candidates(system: SystemFile, q: CandidateQuery): Map<string, Rule> {
   const best = new Map<string, Rule>();
-  for (const r of system.rules) {
+  for (const r of matching(system, q.prefix)) {
     const c = r.context;
-    if (!patternMatches(c.auction, q.prefix)) continue;
     if (c.seats && !c.seats.includes(q.seatNo)) continue;
     if (c.actorPassedHand !== undefined && c.actorPassedHand !== q.passed) continue;
     if (q.vul && !vulMatches(c.vul, q.vul[0], q.vul[1])) continue;

@@ -1,3 +1,4 @@
+import { naturalRules } from "./natural.ts";
 import { candidates, sideVulnerable } from "./matcher.ts";
 import type { Call, ConstraintSet, PlayerConstraints, Range, Rule, Seat, Suit, SystemFile, Vul } from "./types.ts";
 import { ruleKind, SEATS, SUITS } from "./types.ts";
@@ -13,6 +14,8 @@ export interface InferInput {
   vul?: Vul;
   /** Readings for calls no system rule matched; defaults to data/system-overrides.json. */
   overrides?: readonly SystemOverride[];
+  /** Read a turn that no system rule covers with the natural continuations of natural.ts (the app and the generator do). */
+  natural?: boolean;
 }
 
 const narrow = (a: Range, b: Range): Range => [Math.max(a[0], b[0]), Math.min(a[1], b[1])];
@@ -89,20 +92,47 @@ function candidatesAt(input: InferInput, i: number): Map<string, Rule> {
 /** The system rule each call of the auction matched, undefined for a call no rule covers. */
 export const matchCalls = (input: InferInput): (Rule | undefined)[] => input.auction.map((call, i) => candidatesAt(input, i).get(call));
 
-export function inferConstraints(input: InferInput): Record<Seat, PlayerConstraints> {
+/** What a natural call shows: its rule, or every reading when two rules share the call (a raise and a preference, say). */
+function readNatural(rules: readonly Rule[], call: Call): Rule | undefined {
+  const same = rules.filter((r) => r.call === call);
+  if (same.length < 2) return same[0];
+  const ranges = same.map((r): Range => r.shows.hcp ?? [0, 37]);
+  const hcp: Range = [Math.min(...ranges.map((x) => x[0])), Math.max(...ranges.map((x) => x[1]))];
+  return { ...same[0]!, shows: { hcp, anyOf: same.map((r) => r.shows) } };
+}
+
+export interface TurnInput {
+  auction: readonly Call[];
+  dealer: Seat;
+  profiles: Record<Seat, SystemFile>;
+  vul: Vul;
+}
+
+/** The natural rules for the next call of an unfinished auction. */
+export function naturalTurn(t: TurnInput): Rule[] {
+  const auction = [...t.auction];
+  const { players, forcing } = inferTurns({ auction, dealer: t.dealer, leader: t.dealer, profiles: t.profiles, vul: t.vul, natural: true });
+  return naturalRules({ auction, index: auction.length, dealer: t.dealer, players, forcing });
+}
+
+export const inferConstraints = (input: InferInput): Record<Seat, PlayerConstraints> => inferTurns(input).players;
+
+function inferTurns(input: InferInput): { players: Record<Seat, PlayerConstraints>; forcing: (string | undefined)[] } {
   const { auction, dealer, profiles } = input;
   const players: Record<Seat, PlayerConstraints> = { N: emptyPlayer(), E: emptyPlayer(), S: emptyPlayer(), W: emptyPlayer() };
   const d = SEATS.indexOf(dealer);
   const artificial = new Set<number>();
   const overrides = input.overrides ?? BUNDLED_OVERRIDES;
   const matchedIds: (string | undefined)[] = [];
+  const forcing: (string | undefined)[] = [];
   auction.forEach((call, i) => {
     const seat = SEATS[(d + i) % 4]!;
     const slack = profiles[seat].meta.constraintConventions.hcpSlack;
     const cands = candidatesAt(input, i);
     const P = players[seat];
-    const r = cands.get(call);
+    const r = cands.get(call) ?? (input.natural ? readNatural(naturalRules({ auction, index: i, dealer, players, forcing }), call) : undefined);
     matchedIds[i] = r?.id;
+    forcing[i] = r?.forcing;
     const override = r ? undefined : overrides.find((o) => o.call === call && matchedIds[i - 2] === o.afterRule);
     if (override) {
       applyShows(P, override.shows, slack, override.id);
@@ -120,7 +150,7 @@ export function inferConstraints(input: InferInput): Record<Seat, PlayerConstrai
       P.unmatched.push({ index: i, call, fallback: fb });
     }
   });
-  return players;
+  return { players, forcing };
 }
 
 export interface ConstraintSummary {
