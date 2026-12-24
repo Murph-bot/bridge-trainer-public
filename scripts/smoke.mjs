@@ -106,13 +106,16 @@ try {
 
   await tid("next-btn").click();
   ok((await tid("results").count()) === 0, "next problem clears the result");
-  // A fixed problem: each extra auction round pushes the hand 32px down, so a random one failed by luck. Seed 9 has the usual three rounds.
+  // Fixed deals: seed 1 has a four-round auction and a six-card suit, so it needs the most room. Greek text is the longest.
   if (!(await tid("seed-input").isVisible())) await tid("editor-toggle").click();
-  await tid("seed-input").fill("9");
+  await tid("seed-input").fill("1");
   await tid("seed-use-btn").click();
   await page.setViewportSize({ width: 390, height: 844 });
   const handTop = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
-  ok(handTop < 900, `phone: the hand is near the top (${Math.round(handTop)}px)`);
+  await tid("lang-el").click();
+  const handTopEl = await tid("lead-hint").evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  await tid("lang-en").click();
+  ok(handTop < 900 && handTopEl < 900, `phone: the hand is near the top (English ${Math.round(handTop)}px, Greek ${Math.round(handTopEl)}px)`);
   await page.screenshot({ path: `${OUT}/smoke-phone.png`, fullPage: true });
   ok((await tid("club-instagram").getAttribute("href")) === "https://www.instagram.com/oamh_bridge/", "club footer links to Instagram");
   ok((await tid("club-logo-link").getAttribute("href")) === "https://www.instagram.com/oamh_bridge/", "club logo links to Instagram");

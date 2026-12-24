@@ -400,4 +400,14 @@ button.refine-btn { font-size: 0.9em; }
 }
 @media (max-width: 520px) {
   .card .pip { font-size: 0.95rem; }
+  /* Keep the hand near the top after a four-round auction: six cards on one line, themes on one line, tighter rows. */
+  .card { flex-basis: 44px; }
+  .hand-row { gap: 5px; margin: 6px 0; }
+  .hand-panel h2 { font-size: 0.9rem; margin: 10px 0 4px; }
+  .quiz-top h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .theme-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .theme-pill { flex: 0 0 auto; }
+  .felt { padding-top: 10px; }
+  .felt .headline { font-size: 1.05rem; }
+  .felt table.auction td { padding: 1px 4px; }
 }
