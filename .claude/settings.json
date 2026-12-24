@@ -55,7 +55,11 @@
       "Bash(npx -y vercel*)",
       "Bash(npx --yes vercel*)",
       "Bash(npm exec *vercel*)",
-      "Bash(*.bin/vercel *)"
+      "Bash(*.bin/vercel *)",
+      "Bash(sh -c *vercel*)",
+      "Bash(bash -*c *vercel*)",
+      "Bash(npm x *vercel*)",
+      "Bash(npm * exec *vercel*)"
     ]
   }
 }
