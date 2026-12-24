@@ -17,8 +17,12 @@ export function isAnalyticsEnabled(): boolean {
   );
 }
 
+export function withoutDealNumber<E extends { url: string }>(event: E): E {
+  return { ...event, url: event.url.split("#")[0]! };
+}
+
 export function initAnalytics(): void {
-  if (isAnalyticsEnabled()) inject();
+  if (isAnalyticsEnabled()) inject({ beforeSend: withoutDealNumber });
 }
 
 export function playPathFor(ctx: PlayContext): string {

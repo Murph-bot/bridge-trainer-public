@@ -367,6 +367,6 @@ export function renderAbout(): HTMLElement {
     "details",
     { class: "panel about", testid: "about-panel" },
     h("summary", {}, t("about.title")),
-    h("ul", {}, ["about.method", "about.validation", "about.limit1", "about.limit2", "about.limit3", "about.local"].map((k) => h("li", {}, t(k)))),
+    h("ul", {}, ["about.method", "about.validation", "about.limit1", "about.limit2", "about.limit3", "about.local", "about.counts"].map((k) => h("li", {}, t(k)))),
   );
 }
