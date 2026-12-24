@@ -43,6 +43,12 @@ describe("the suggested lead is one that students learn", () => {
     ["a quiet lead against 6NT", "K85 ♠ QT4 ♥ 98632 ♦ 74 ♣", "2N P 6N P P P", "S", ["7C", "8D"]],
     ["the unbid suit against 3NT", "AT87 ♠ Q93 ♥ A64 ♦ 863 ♣", "1S P 2C P 2D P 3N P P P", "N", ["3H", "6C"]],
   ];
+  it("the suit that partner asked for by doubling Stayman or a transfer comes first", () => {
+    const rated = (auction: string) => rate(problem("K85 ♠ T642 ♥ 753 ♦ J84 ♣", auction, "S"), () => false).rated;
+    expect(rated("1N P 2C X 2D P 3N P P P").bestCard[1]).toBe("C");
+    expect(rated("1N P 2D X 2H P 2N P 3N P P P").bestCard[1]).toBe("D");
+    expect(rated("1N P 2C P 2D P 3N P P P").bestCard[1]).toBe("H");
+  });
   it.each(cases)("%s", (_name, hand, auction, dealer, allowed) => {
     expect(possibleBest(problem(hand, auction, dealer)).filter((c) => !allowed.includes(c))).toEqual([]);
   });

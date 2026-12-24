@@ -768,7 +768,7 @@
   "recommendation": {
    "lead_suit": "partner_suit",
    "card": "normal",
-   "text": "Against notrump, partner's bid suit is a strong default lead."
+   "text": "Against notrump, the suit partner showed is a strong default lead."
   },
   "preference_over": [],
   "weight": 0.9,
@@ -805,7 +805,7 @@
   "recommendation": {
    "lead_suit": "partner_suit",
    "card": "normal",
-   "text": "Against a suit contract, partner's bid suit is a strong default lead."
+   "text": "Against a suit contract, the suit partner showed is a strong default lead."
   },
   "preference_over": [],
   "weight": 0.9,

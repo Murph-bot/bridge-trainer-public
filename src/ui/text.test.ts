@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAuction, checkProblem, legalCalls } from "./auction.ts";
-import { formatHand, gradeNumber, gradeText } from "./format.ts";
+import { contractText, formatHand, gradeNumber, gradeText } from "./format.ts";
+import { setLang } from "../i18n/i18n.ts";
 import { parseAuctionText, parseHandText } from "./text.ts";
 
 const SAMPLE = ["KS", "9S", "QH", "8H", "6H", "4H", "2H", "AD", "JD", "7D", "3D", "8C", "5C"].sort();
@@ -96,5 +97,15 @@ describe("grade formatting", () => {
     expect(gradeText(60.6)).toBe("6.1/10");
     expect(gradeText(-5)).toBe("0/10");
     expect(gradeText(120)).toBe("10/10");
+  });
+});
+
+describe("contractText", () => {
+  it("writes a doubled contract in words", () => {
+    const text = (doubled: "" | "X" | "XX"): string => contractText({ level: 1, strain: "N", doubled, declarer: "S" });
+    setLang("el");
+    expect([text(""), text("X"), text("XX")]).toEqual(["1ΧΑ", "1ΧΑ κοντρέ", "1ΧΑ σιρκοντρέ"]);
+    setLang("en");
+    expect(text("X")).toBe("1NT doubled");
   });
 });

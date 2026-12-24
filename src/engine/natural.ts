@@ -1,3 +1,5 @@
+import { afterDouble, doubleKind, doubleShows, order, theyDoubledNotrump } from "./doubles.ts";
+import type { Add } from "./doubles.ts";
 import { POINTS } from "./teaching.ts";
 import type { Call, ConstraintSet, LenCmp, PlayerConstraints, Range, Rule, Seat, Suit } from "./types.ts";
 import { SEATS, SUITS } from "./types.ts";
@@ -22,7 +24,6 @@ export interface NaturalTurn {
 export const NATURAL = "natural.";
 
 const { game: GAME, smallSlam: SLAM, grandSlam: GRAND } = POINTS;
-const order = (c: Call): number => Number(c[0]) * 5 + "CDHSN".indexOf(c[1]!);
 const isBid = (c: Call): boolean => /^\d/.test(c);
 const isMajor = (s: string): boolean => s === "S" || s === "H";
 const isGame = (c: Call): boolean => Number(c[0]) >= (c[1] === "N" ? 3 : isMajor(c[1]!) ? 4 : 5);
@@ -36,7 +37,8 @@ export function naturalRules(t: NaturalTurn): Rule[] {
   const partnerCalls = earlier.map((call, i) => ({ call, i })).filter((c) => c.i % 2 === index % 2);
   const partnerBid = partnerCalls.filter((c) => (index - c.i) % 4 === 2 && isBid(c.call)).at(-1);
   const ownBids = partnerCalls.filter((c) => (index - c.i) % 4 === 0 && isBid(c.call));
-  if (!last || partnerCalls.some((c) => c.call === "X" || c.call === "XX")) return [];
+  const doubles = partnerCalls.filter((c) => c.call === "X");
+  if (!last || partnerCalls.some((c) => c.call === "XX") || doubles.some((c) => doubleKind(auction, c.i) === null)) return [];
 
   const rules: Rule[] = [];
   const add = (call: Call, priority: number, shows: ConstraintSet, forcing = "NF"): void => {
@@ -57,14 +59,25 @@ export function naturalRules(t: NaturalTurn): Rule[] {
       confidence: "default-assumed",
     });
   };
+  if (theyDoubledNotrump(earlier, add) || (doubles.length > 0 && afterDouble({ auction, index, partner: players[seatOf(index + 2)].soft }, add))) return rules;
   if (!partnerBid) {
     // Partner has nothing to say and the opponents hold the auction: a second bid needs extra values.
-    if (ownBids.length > 0 && last.i % 2 !== index % 2) add("P", 0, { hcp: [0, ownBids[0]!.call === "1N" ? 18 : last.call[0] === "1" ? 13 : 15] });
+    const justDoubled = earlier[index - 1] === "X";
+    if (ownBids.length > 0 && (last.i % 2 !== index % 2 || justDoubled)) add("P", 0, { hcp: [0, ownBids[0]!.call === "1N" ? 18 : justDoubled ? 17 : last.call[0] === "1" ? 13 : 15] });
     return rules;
   }
 
-  const me = players[seatOf(index)].soft;
-  const partner = players[seatOf(index + 2)].soft;
+  /** What a player has shown, the usual shape of a double included. */
+  const shownBy = (i: number): PlayerConstraints["soft"] => {
+    const soft = players[seatOf(i)].soft;
+    const double = doubles.find((c) => (index - c.i) % 4 === i - index);
+    const shows = double && doubleShows(auction, double.i);
+    if (!shows) return soft;
+    const len = Object.fromEntries(SUITS.map((s) => [s, [Math.max(soft.len[s][0], shows.len[s] ?? 0), soft.len[s][1]]])) as Record<Suit, Range>;
+    return { ...soft, hcp: [Math.max(soft.hcp[0], shows.hcp), soft.hcp[1]], len };
+  };
+  const me = shownBy(index);
+  const partner = shownBy(index + 2);
   const theirSuits = [...new Set(bids.filter((b) => b.i % 2 !== index % 2).map((b) => b.call[1]!))].filter((s) => s !== "N") as Suit[];
   const contested = theirSuits.length > 0 || bids.some((b) => b.i % 2 !== index % 2) || earlier.includes("X");
   const ours = last.i % 2 === index % 2;
@@ -120,7 +133,9 @@ export function naturalRules(t: NaturalTurn): Rule[] {
     // Trumps agreed: ask for keycards on the way. Otherwise the points alone decide.
     if (strain === s && ours) add("4N", 61, { hcp: toSlam, len }, "asking");
     else add(jump(6, s), 61, { hcp: toSlam, len });
-    add(jump(4, s), 60, { hcp: toGame, len });
+    // Opener's 18 points are enough opposite an ordinary raise, which is 8 on average, even when the least of it leaves 24.
+    const plainRaise = ours && last.i === index - 2 && last.call === `2${s}` && ownBids[0]?.call === `1${s}` && partner.hcp[1] >= 9;
+    add(jump(4, s), 60, { hcp: plainRaise ? [Math.min(18, toGame[0]), toGame[1]] : toGame, len });
     if (canInvite && !gameForced) add(jump(3, s), 58, { hcp: toInvite, len }, "invite");
     if (!gameForced && lowest(s) === 2 && strain !== s) add(jump(2, s), 56, { hcp: weak, len });
     if (gameForced && lowest(s) <= 3) add(jump(lowest(s), s), 62, { hcp: toGame, len }, "GF");
@@ -185,8 +200,6 @@ export function naturalRules(t: NaturalTurn): Rule[] {
   }
   return rules;
 }
-
-type Add = (call: Call, priority: number, shows: ConstraintSet, forcing?: string) => void;
 
 /** After 4NT over an agreed major: the reply shows keycards (1 or 4, 0 or 3, 2, 2 with the trump queen), and the asker bids six with at most one missing. */
 function keycardTurn(askedAt: number, ours: readonly { call: Call; i: number }[], index: number, add: Add): void {

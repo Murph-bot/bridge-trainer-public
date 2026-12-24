@@ -168,7 +168,14 @@ export function deriveFeatures(inp: FeatureInput): Derived {
 
   const ownSuits = suitsOf(bids.filter((b) => b.seat === leader));
   const twoSuited = (i: number): Suit[] => SUITS.filter((s) => inp.matched?.[i]?.artificial && shownLength(inp.matched[i]!.shows, s) >= 5);
-  const partnerSuits = [...new Set([...suitsOf(bids.filter((b) => b.seat === partner)), ...bids.filter((b) => b.seat === partner).flatMap((b) => twoSuited(b.i))])];
+  // Partner's double of Stayman, of a transfer or of a control bid asks for that suit.
+  const conventional = new Set<number>([...(stayman || isTransfer ? [resp1!.i] : []), ...control.map((c) => c.index)]);
+  const doubledBid = (i: number): Call1 | undefined => bids.filter((b) => b.i < i).at(-1);
+  const askedFor = calls.flatMap((c): Suit[] => {
+    const target = c.seat === partner && c.call === "X" ? doubledBid(c.i) : undefined;
+    return target && conventional.has(target.i) && target.strain !== "N" ? [target.strain as Suit] : [];
+  });
+  const partnerSuits = [...new Set([...askedFor, ...suitsOf(bids.filter((b) => b.seat === partner)), ...bids.filter((b) => b.seat === partner).flatMap((b) => twoSuited(b.i))])];
   on("partner_bid_suit", partnerSuits.length > 0);
   on("own_suit_raised", ownSuits.some((s) => partnerSuits.includes(s)));
   const pb = bids.find((b) => b.seat === partner);
@@ -188,7 +195,7 @@ export function deriveFeatures(inp: FeatureInput): Derived {
   // Stayman, a major in reply, then notrump: the Stayman bidder has the other major.
   const reply = opener2?.strain;
   const staymanOther: Suit | null = (reply === "H" || reply === "S") && declBids.find((b) => b.seat === resp1!.seat && b.i > opener2!.i)?.strain === "N" ? (reply === "H" ? "S" : "H") : null;
-  const bidSuits = new Set<Suit>([...suitsOf(bids), ...(transferSuit ? [transferSuit] : []), ...(staymanOther ? [staymanOther] : [])]);
+  const bidSuits = new Set<Suit>([...askedFor, ...suitsOf(bids), ...(transferSuit ? [transferSuit] : []), ...(staymanOther ? [staymanOther] : [])]);
   const roles: SuitRoles = {
     partner: partnerSuits,
     dummy: dummySuits,

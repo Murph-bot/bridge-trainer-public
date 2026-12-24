@@ -143,6 +143,13 @@ try {
   ok(await tid("lead-table").evaluate((el) => el.getBoundingClientRect().right <= innerWidth), "phone: the leads table fits with its unusual-lead tags");
   await page.screenshot({ path: `${OUT}/smoke-unusual.png`, fullPage: true });
 
+  // West doubled 1NT and everybody passed.
+  await tid("seed-input").fill("96");
+  await tid("seed-use-btn").click();
+  ok(((await tid("contract-line").textContent()) ?? "").includes("1NT doubled"), "a doubled contract is written in words");
+  await tid("lead-KC").click();
+  await tid("rating").waitFor({ timeout: 120000 });
+
   ok(errors.length === 0, `no console errors${errors.length ? ": " + errors.join(" | ") : ""}`);
 } catch (e) {
   failed = true;

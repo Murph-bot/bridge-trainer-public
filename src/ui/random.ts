@@ -3,6 +3,7 @@ import { naturalTurn } from "../engine/constraints.ts";
 import { analyse as handInfo, featureHolds, satisfies } from "../engine/hand.ts";
 import { makeRng } from "../engine/dealer.ts";
 import type { Rng } from "../engine/dealer.ts";
+import { readAsPasses } from "../engine/doubles.ts";
 import { candidates, sideVulnerable } from "../engine/matcher.ts";
 import { NATURAL } from "../engine/natural.ts";
 import type { Call, Card, Deal, Rule, Seat, Strain, Suit, SystemFile, Vul } from "../engine/types.ts";
@@ -71,7 +72,7 @@ export function chooseCall(systems: Record<Seat, SystemFile>, hand: Card[], auct
     }
     return best;
   };
-  const covered = candidates(systems[seat], { prefix: auction, seatNo: (i % 4) + 1, passed, vul: sideVulnerable(vul, seat) });
+  const covered = candidates(systems[seat], { prefix: readAsPasses(auction), seatNo: (i % 4) + 1, passed, vul: sideVulnerable(vul, seat) });
   const opening = auction.every((c) => c === "P");
   const best = pick(covered.values()) ?? (opening ? null : pick(naturalTurn({ auction, dealer, profiles: systems, vul }).filter((r) => !covered.has(r.call))));
   if (best) return { call: best.call, rule: best };

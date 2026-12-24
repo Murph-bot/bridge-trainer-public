@@ -1,4 +1,5 @@
 import { naturalRules } from "./natural.ts";
+import { readAsPasses } from "./doubles.ts";
 import { candidates, sideVulnerable } from "./matcher.ts";
 import type { Call, ConstraintSet, PlayerConstraints, Range, Rule, Seat, Suit, SystemFile, Vul } from "./types.ts";
 import { ruleKind, SEATS, SUITS } from "./types.ts";
@@ -82,7 +83,7 @@ function candidatesAt(input: InferInput, i: number): Map<string, Rule> {
   const seat = SEATS[(SEATS.indexOf(dealer) + i) % 4]!;
   const passed = [...Array(Math.floor(i / 4)).keys()].some((k) => auction[i - 4 * (k + 1)] === "P");
   return candidates(profiles[seat], {
-    prefix: auction.slice(0, i),
+    prefix: input.natural ? readAsPasses(auction.slice(0, i)) : auction.slice(0, i),
     seatNo: (i % 4) + 1,
     passed,
     vul: vul ? sideVulnerable(vul, seat) : undefined,
