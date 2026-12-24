@@ -66,6 +66,6 @@ A full re-evaluation (`npm run eval:calibrate`, about 40+ minutes on 8 cores) is
 
 ## Notes
 
-- Local-only: no network at runtime, no analytics, no LLM calls.
+- The analysis runs in the browser, with no server and no LLM calls. The live site counts visits with Vercel Web Analytics (`src/ui/analytics.ts`); the deal number is removed before anything is sent.
 - Do not push or deploy from this tree unless approved.
 - `books/` on the Mac (if present) is reference material outside this app copy — leave it alone.
