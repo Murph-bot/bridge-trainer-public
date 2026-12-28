@@ -5,7 +5,6 @@ import { formatMsg } from "../lead/messages.ts";
 import type { MsgRef } from "../lead/explain.ts";
 
 export type Lang = "el" | "en";
-export const LANGS: readonly Lang[] = ["el", "en"];
 export const DEFAULT_LANG: Lang = "el";
 
 export interface Entry {

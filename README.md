@@ -4,7 +4,7 @@ Local opening-lead trainer (TypeScript + Vite). Greek UI by default, English tog
 
 ## Public snapshot: book content excluded
 
-This repository contains no book content. `data/lead-rules.json` (8 rules) and `data/lead-card-choice.json` are small
+This repository contains no book content. `data/lead-rules.json` (25 rules) and `data/lead-card-choice.json` are small
 sample files written for this snapshot (standard leading conventions, no book text, hands or statistics); the book test
 set (`lead-test-problems.json`) is not included. Without the private data pack, tests that need it skip themselves
 and `npm run eval:leads` / `npm run calibrate` cannot run.

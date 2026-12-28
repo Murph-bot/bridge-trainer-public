@@ -8,13 +8,13 @@ No cloud services, no runtime AI. Everything is deterministic given a seed.
 
 | File | What it is | Owner |
 |---|---|---|
-| `system-stelios-sotos.json` | The user's partnership system as 863 rules + CC carding table. | this spec |
+| `system-stelios-sotos.json` | The user's partnership system as 896 rules + CC carding table. | this spec |
 | `opponents-default-2over1.json` | Standard 2/1 for opponents whose system is unknown (662 rules, all `default-assumed`). | this spec |
 | `system.schema.json` | JSON Schema (2020-12) for both system files. | this spec |
 | `auction-teaching.json` | What the auction generator changes in the system files so that students see normal bidding: tighter calls, calls it never chooses, added replies. | this app |
 | `standard-leads.json` | Which leads are normal from a holding. Only these can be suggested. | this app |
 | `auction-to-constraints.md` | Matching calls to rules, negative inference, hard/soft constraints, the dealer, 5 worked examples. | this spec |
-| `examples/worked-examples.json` | Expected constraint sets for the 5 examples (golden test data). | this spec |
+| `worked-examples.json` | Expected constraint sets for the 5 examples (golden test data). | this spec |
 | `lead-scoring.md` | DD + rules blend, formulas, defaults, IMP vs MP. | this spec |
 | `gaps.md` | Open questions for Sotirios (IDs referenced from rule `notes`). | this spec |
 | `i18n-glossary.json` | Greek/English UI terms with sources and a `verified` flag. | this spec |
@@ -91,7 +91,7 @@ Pure functions everywhere except the worker pool. Seat = `"N"|"E"|"S"|"W"`. Card
 
 1. **Schema.** Both system files validate against `system.schema.json`. Every rule's call is legal after its pattern (port `tools/validate.py`).
 2. **Matcher.** `P* 1N P ?` matches `["1N","P"]` and `["P","P","1N","P"]` but not `["1N","X"]`. A rule with `actorPassedHand: true` beats a `P*` rule for the same call.
-3. **Golden constraints.** For each item in `examples/worked-examples.json`, `inferConstraints` returns the same `hard`, `soft`, `rules` and `unmatched` (deep equal).
+3. **Golden constraints.** For each item in `worked-examples.json`, `inferConstraints` returns the same `hard`, `soft`, `rules` and `unmatched` (deep equal).
 4. **Sibling negation.** After a `1C` opening, a 16-count 4-3-3-3 hand with 4♣ scores one soft violation (it matches `open.1N`). A 12-count 4-3-3-3 with 4♣ scores zero.
 5. **Hand predicates.** Literal hands → `stopper:S` true for `Kx`, false for `Qx`. `goodSuit:H` true for `KQ987`. `balanced` false for 5422. `hcpPlusLen` 15 HCP + 3 hearts passes 18.
 6. **Dealer.** Same seed gives identical deals. 1NT–3NT with a fixed leader hand reaches 500 deals in under 3 s on the Mac. Every accepted deal satisfies the hard constraints (property test over 1,000 deals).

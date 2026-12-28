@@ -1,13 +1,11 @@
-import type { Card, Deal, Rank, Seat, Strain, Suit } from "../engine/types.ts";
+import type { Card, Deal, Rank, Seat, Strain } from "../engine/types.ts";
 import { RANKS, SEATS, SUITS } from "../engine/types.ts";
 
 /** DDS numbering: suits S H D C = 0..3, trump N = 4, seats N E S W = 0..3, ranks 2..14 (A = 14). */
-export const suitNum = (s: Suit): number => SUITS.indexOf(s);
 export const trumpNum = (t: Strain): number => (t === "N" ? 4 : SUITS.indexOf(t));
 export const seatNum = (s: Seat): number => SEATS.indexOf(s);
 
 const RANK_CHARS = "23456789TJQKA";
-export const rankNum = (r: Rank): number => RANK_CHARS.indexOf(r) + 2;
 export const rankChar = (n: number): Rank => RANK_CHARS[n - 2] as Rank;
 
 /** "N:S.H.D.C S.H.D.C ..." with the hands in N, E, S, W order. */

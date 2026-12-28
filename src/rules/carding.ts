@@ -1,4 +1,4 @@
-import type { Card, Rank, Suit } from "../engine/types.ts";
+import type { Rank } from "../engine/types.ts";
 import type { ContractType, Scoring } from "./types.ts";
 
 const HONOURS = "AKQJ";
@@ -253,5 +253,3 @@ export interface CardTables {
 export function agreedCard(t: CardTables, ranks: readonly Rank[], type: ContractType, scoring: Scoring, role: SuitRole): AgreedCard | null {
   return partnershipCard(t.partnership, ranks, type, t.options, role) ?? bookCard(t.book, ranks, type, scoring, role);
 }
-
-export const cardOf = (r: Rank, s: Suit): Card => (r + s) as Card;
