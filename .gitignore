@@ -31,3 +31,4 @@ dist-node
 
 # Private book-data pack (never commit)
 data/private/
+.claude/worktrees/
