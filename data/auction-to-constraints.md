@@ -2,7 +2,7 @@
 
 Goal: turn a finished auction plus the leader's known hand into constraints on the three hidden hands, then deal 200–1000 random layouts that fit. The double-dummy solver and the scorer consume those layouts.
 
-Reference implementation: `tools/ref_constraints.py` (Python, not production). It produced every example below (`examples/worked-examples.json`). The TypeScript port must reproduce the constraint sets exactly. Acceptance rates should agree within noise.
+Reference implementation: `tools/ref_constraints.py` (Python, not production). It produced every example below (`worked-examples.json`). The TypeScript port must reproduce the constraint sets exactly. Acceptance rates should agree within noise.
 
 ## 1. Inputs
 

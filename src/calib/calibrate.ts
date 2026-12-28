@@ -29,7 +29,6 @@ export interface Tally {
 }
 
 type Row = Record<Split, Record<Scoring, Tally>>;
-export type ModeRow = Row;
 const emptyRow = (): Row => ({ odd: { IMP: { n: 0, top1: 0, top3: 0 }, MP: { n: 0, top1: 0, top3: 0 } }, even: { IMP: { n: 0, top1: 0, top3: 0 }, MP: { n: 0, top1: 0, top3: 0 } } });
 
 export interface CalibrationResult {
