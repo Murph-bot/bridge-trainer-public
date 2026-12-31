@@ -328,6 +328,8 @@ a.club-logo:focus-visible { outline: 3px solid var(--mid); outline-offset: 3px; 
 .club-ig:hover { transform: scale(1.06); }
 .club-ig:focus-visible { outline: 3px solid var(--mid); outline-offset: 3px; }
 .ig-icon { width: 26px; height: 26px; }
+.pithelo-link { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; color: var(--muted); }
+.pithelo-link:focus-visible { outline: 3px solid var(--mid); outline-offset: 3px; }
 @media (max-width: 700px) {
   .club-card { flex-direction: column; text-align: center; gap: 12px; padding: 18px 16px; }
   .club-text { align-items: center; }
