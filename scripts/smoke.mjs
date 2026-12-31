@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { chromium } from "playwright";
+import { checkMotion } from "./motion-checks.mjs";
 
 const OUT = ".eval-out";
 mkdirSync(OUT, { recursive: true });
@@ -149,6 +150,9 @@ try {
   ok(((await tid("contract-line").textContent()) ?? "").includes("1NT doubled"), "a doubled contract is written in words");
   await tid("lead-KC").click();
   await tid("rating").waitFor({ timeout: 120000 });
+
+  await page.close();
+  await checkMotion(browser, url, ok);
 
   ok(errors.length === 0, `no console errors${errors.length ? ": " + errors.join(" | ") : ""}`);
 } catch (e) {

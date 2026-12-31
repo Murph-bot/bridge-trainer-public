@@ -1,0 +1,33 @@
+/* Motion and the rating bar. What moves, and why, is in src/ui/motion.ts. */
+@property --fill { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+.bar { --mark: 0px; position: relative; height: 8px; overflow: visible; border-radius: 999px; }
+.bar-fill { width: calc(var(--fill) * (100% - var(--mark)) + var(--mark) / 2); border-radius: inherit; }
+.bar.carries { --mark: 28px; height: 10px; margin: 20px 0 14px; }
+.bar-mark { position: absolute; top: 50%; left: calc(var(--fill) * (100% - var(--mark))); display: flex; flex-direction: column; align-items: center; justify-content: center; width: var(--mark); height: 36px; margin-top: -18px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 5px; box-shadow: var(--shadow); font-size: 0.95rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.bar-mark .pip { font-size: 0.8rem; margin-top: 1px; }
+.bar-mark.suit-s { color: #181c20; border-top: 3px solid #181c20; }
+.bar-mark.suit-h { color: #c4262e; border-top: 3px solid #c4262e; }
+.bar-mark.suit-d { color: #1b5ec9; border-top: 3px solid #1b5ec9; }
+.bar-mark.suit-c { color: #137a42; border-top: 3px solid #137a42; }
+
+.next-row { scroll-margin-bottom: 16px; }
+
+/* Each lead's chance of defeat as a thin line under its number, so the leads compare at a glance. */
+.pdef-cell .bar { height: 3px; margin-top: 3px; min-width: 56px; }
+tr.best .pdef-cell .bar-fill { background: var(--good); }
+
+/* The highlight is its own layer, so it can slide from one option to the next. */
+.langs button.lang.on, .theme-pill.on { position: relative; isolation: isolate; background: none; }
+.langs button.lang.on::before, .theme-pill.on::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: scale 0.18s ease-out, border-color 0.18s ease-out; }
+  button.card { transition: scale 0.18s ease-out, transform 0.18s ease-out, box-shadow 0.18s ease-out; }
+  button:active:not(:disabled) { scale: 0.96; }
+  @supports (interpolate-size: allow-keywords) {
+    .fold, .editor, .controls, .about, .engine-details { interpolate-size: allow-keywords; }
+    .fold::details-content, .editor::details-content, .controls::details-content, .about::details-content, .engine-details::details-content { height: 0; overflow: clip; transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.28s allow-discrete; }
+    .fold[open]::details-content, .editor[open]::details-content, .controls[open]::details-content, .about[open]::details-content, .engine-details[open]::details-content { height: auto; }
+  }
+}

@@ -18,6 +18,16 @@ Colours and sizes are variables at the top of `src/style.css`. Use them, never n
 - Cards are at least 44px tall.
 - West is always on lead, so players learn one view.
 
+## Motion
+
+Motion shows what changed and then stops. `src/ui/motion.ts` does the moving, `src/motion.css` the look, and `scripts/motion-checks.mjs` checks these rules.
+
+- Your lead rides the rating bar and stops at its rating, in about a second. It starts once the bar is on screen.
+- A bar moves on from the value it showed. It never replays because the page was redrawn.
+- Cards are dealt in on a new problem. The highlight in a group of options slides to the new choice.
+- Numbers and words are there at once. Nothing makes the player wait.
+- No loops, no fading sections, no decoration that moves. With reduced motion set on the device, nothing moves.
+
 ## Words
 
 - Text is in `src/i18n/app-strings.json`, with Greek and English on the same line. Change both.
