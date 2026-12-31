@@ -1016,7 +1016,7 @@ export function mountApp(root: HTMLElement): void {
 
   function build(): void {
     document.documentElement.lang = getLang();
-    document.title = t("app.title");
+    document.title = "Bridge Leads: practise bridge opening leads online · Pithelo";
     handInput = h("input", { type: "text", class: "text", testid: "hand-input", spellcheck: "false", autocomplete: "off", placeholder: t("input.handHint"), oninput: () => {
       const parsed = parseHandText(handInput.value);
       setHand(parsed.value, true);
