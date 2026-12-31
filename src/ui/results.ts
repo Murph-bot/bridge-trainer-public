@@ -9,6 +9,7 @@ import type { Scoring } from "../rules/types.ts";
 import { ruleText, t, tMsg } from "../i18n/i18n.ts";
 import { h, suited } from "./dom.ts";
 import { cardText, gradeNumber, handText, rankText, seatName } from "./format.ts";
+import { ratingBar } from "./rating-bar.ts";
 import { pickSampleDeals } from "./samples.ts";
 import type { SampleDeal } from "./samples.ts";
 
@@ -93,7 +94,7 @@ function leadTable(a: Analysis, userCard: Card, scoring: Scoring, defeatOnly: bo
       "tr",
       { class: cls, testid: `lead-row-${o.card}` },
       h("td", {}, suited(groupText(o.cards)), o.unusual ? h("span", { class: "unusual-tag" }, ` ${t("res.unusualTag")}`) : null),
-      h("td", {}, `${pct(o.pDef)}%`),
+      h("td", { class: "pdef-cell" }, `${pct(o.pDef)}%`, ratingBar(`pdef-${o.card}`, o.pDef * 100)),
       defeatOnly ? null : h("td", {}, trick(o.eDef)),
       h("td", {}, scoring === "IMP" ? o.loss.toFixed(2) : pct(o.loss)),
     );
@@ -261,7 +262,7 @@ export function renderResults(inp: ResultsInput): HTMLElement {
         { class: "verdict-main" },
         h("div", { class: "verdict-band", testid: "verdict-band" }, t(`res.band.${b}`)),
         h("div", { class: "verdict-loss" }, suited(lossText)),
-        h("div", { class: "bar" }, h("div", { class: "bar-fill", style: `width:${r.ratingPct}%` })),
+        ratingBar("rating", r.ratingPct, userCard),
       ),
       h("div", { class: "verdict-score" }, h("div", { class: "stat-label" }, suited(t("res.rating", { card: cardText(userCard) }))), h("div", { class: "rating-value", testid: "rating" }, gradeNumber(r.ratingPct), h("span", { class: "rating-scale" }, "/10"))),
     ),

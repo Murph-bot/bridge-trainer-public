@@ -17,8 +17,10 @@ import type { ProblemCheck } from "./auction.ts";
 import { dailySeed, formatDailyLabel, formatProblemHash, localDateKey, parseProblemHash } from "./daily.ts";
 import { h, suited, suitClass } from "./dom.ts";
 import { callText, contractText, formatAuction, formatHand, gradeText, rankText, SUIT_SYMBOL, seatName, sideName, sortCards } from "./format.ts";
+import { carry } from "./motion.ts";
 import { generateProblem } from "./random.ts";
 import type { RandomProblem } from "./random.ts";
+import { ratingBar } from "./rating-bar.ts";
 import { isBestLead, renderAbout, renderMsg, renderResults } from "./results.ts";
 import type { RunView } from "./results.ts";
 import { OPPONENT_SYSTEM, PARTNERSHIP_SYSTEM, profilesFor } from "./systems.ts";
@@ -130,9 +132,11 @@ function dealKeyFor(hand: readonly Card[], auction: readonly Call[], dealer: Sea
   return JSON.stringify([sortCards(hand), auction, dealer, vul, seed, defeatOnly, slamDisc]);
 }
 
+const narrow = (): boolean => typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches;
+const scrollBehavior = (): ScrollBehavior => (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
 function scrollToTop(): void {
-  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo?.({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
 }
 
 export function mountApp(root: HTMLElement): void {
@@ -147,6 +151,8 @@ export function mountApp(root: HTMLElement): void {
   let bgJob: BgJob | null = null;
   let bgTimer: ReturnType<typeof setTimeout> | null = null;
   let shareTimer: ReturnType<typeof setTimeout> | null = null;
+  /** A lead was picked and its verdict has not been scrolled into view yet. */
+  let verdictUnseen = false;
 
   const todaySeed = (dateKey: string): number => dailySeed(dateKey, PARTNERSHIP_SYSTEM, OPPONENT_SYSTEM);
 
@@ -531,7 +537,7 @@ export function mountApp(root: HTMLElement): void {
     saveStats(stats);
     state.recorded = true;
     trackPage(playPathFor({ isDaily: state.isDaily, hasRandom: state.random !== null, fromShare: state.fromShare, theme: state.theme }));
-    refreshProgress();
+    carry(slot.progress, refreshProgress);
     refreshDailyBtn();
   }
 
@@ -552,11 +558,13 @@ export function mountApp(root: HTMLElement): void {
     state.recorded = false;
     run = idleRun();
     recompute();
-    refreshInput();
-    refreshDailyBtn();
-    refreshThemeBar();
-    refreshControls();
-    refreshResults();
+    carry(root, () => {
+      refreshInput();
+      refreshDailyBtn();
+      refreshThemeBar();
+      refreshControls();
+      refreshResults();
+    });
     if (!keepBg) scheduleWarmup();
   }
 
@@ -668,13 +676,11 @@ export function mountApp(root: HTMLElement): void {
   function pickLead(card: Card): void {
     state.userCard = card;
     state.firstPick ??= card;
-    refreshHand();
+    carry(slot.hand, refreshHand);
+    verdictUnseen = true;
     evaluate();
-    // Phones: the verdict is below the hand, so bring it into view.
-    if (typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches) {
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      requestAnimationFrame(() => slot.results.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
-    }
+    // Phones: the verdict is below the hand, so go there at once. Wider screens wait for the verdict, see refreshResults.
+    if (narrow()) requestAnimationFrame(() => slot.results.scrollIntoView({ behavior: scrollBehavior(), block: "start" }));
   }
 
   async function shareResult(): Promise<void> {
@@ -804,6 +810,7 @@ export function mountApp(root: HTMLElement): void {
             type: "button",
             class: `theme-pill ${state.theme === th && !state.isDaily ? "on" : ""}`,
             testid: `theme-${th}`,
+            "data-flow": state.theme === th && !state.isDaily ? "pill:theme" : undefined,
             "aria-pressed": String(state.theme === th && !state.isDaily),
             onclick: () => loadThemed(th),
           },
@@ -832,13 +839,13 @@ export function mountApp(root: HTMLElement): void {
     const barRows = [
       ...FAMILIES.filter((f) => stats.byFamily[f].n > 0).map((f) => {
         const a = average(stats.byFamily[f])!;
-        return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, gradeText(a)));
+        return h("li", {}, h("span", { class: "fam-label" }, `${t(`progress.family.${f}`)} (${stats.byFamily[f].n})`), ratingBar(`family-${f}`, a), h("span", { class: "fam-value" }, gradeText(a)));
       }),
       ...(stats.overcall.n > 0
         ? [
             (() => {
               const a = average(stats.overcall)!;
-              return h("li", {}, h("span", { class: "fam-label" }, `${t("progress.overcall")} (${stats.overcall.n})`), h("span", { class: "bar" }, h("span", { class: "bar-fill", style: `width:${a}%` })), h("span", { class: "fam-value" }, gradeText(a)));
+              return h("li", {}, h("span", { class: "fam-label" }, `${t("progress.overcall")} (${stats.overcall.n})`), ratingBar("overcall", a), h("span", { class: "fam-value" }, gradeText(a)));
             })(),
           ]
         : []),
@@ -930,7 +937,7 @@ export function mountApp(root: HTMLElement): void {
         cards.length === 0
           ? h("span", { class: "muted" }, "—")
           : cards.map((c) =>
-              h("button", { type: "button", class: `card ${suitClass(s)} ${state.userCard === c ? "selected" : ""}`, testid: `lead-${c}`, disabled: !ready, onclick: () => pickLead(c) }, h("span", { class: "rank" }, rankText(c[0] as never)), h("span", { class: "pip", "aria-hidden": "true" }, SUIT_SYMBOL[s])),
+              h("button", { type: "button", class: `card ${suitClass(s)} ${state.userCard === c ? "selected" : ""}`, testid: `lead-${c}`, "data-flow": `card:${state.random?.seed ?? "custom"}-${c}`, disabled: !ready, onclick: () => pickLead(c) }, h("span", { class: "rank" }, rankText(c[0] as never)), h("span", { class: "pip", "aria-hidden": "true" }, SUIT_SYMBOL[s])),
             ),
       );
     });
@@ -938,7 +945,7 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function refreshResults(): void {
-    slot.results.replaceChildren(
+    const results =
       state.userCard && run.status !== "idle"
         ? renderResults({
             run,
@@ -949,8 +956,13 @@ export function mountApp(root: HTMLElement): void {
             onShare: () => { void shareResult(); },
             shareCopied: state.shareCopied,
           })
-        : "",
-    );
+        : "";
+    carry(slot.results, () => slot.results.replaceChildren(results));
+    const nextRow = slot.results.querySelector(".next-row");
+    if (verdictUnseen && nextRow) {
+      verdictUnseen = false;
+      if (!narrow()) nextRow.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+    }
   }
 
   function refreshControls(): void {
@@ -987,7 +999,7 @@ export function mountApp(root: HTMLElement): void {
   const container = (name: keyof typeof slot, tag: "div" | "section" = "div", cls = ""): HTMLElement => (slot[name] = h(tag, cls ? { class: cls } : {}));
 
   function langButton(l: Lang): HTMLElement {
-    return h("button", { type: "button", class: `lang ${getLang() === l ? "on" : ""}`, testid: `lang-${l}`, "aria-pressed": String(getLang() === l), onclick: () => { setLang(l); build(); } }, t(`lang.${l}`));
+    return h("button", { type: "button", class: `lang ${getLang() === l ? "on" : ""}`, testid: `lang-${l}`, "data-flow": getLang() === l ? "pill:lang" : undefined, "aria-pressed": String(getLang() === l), onclick: () => { setLang(l); carry(root, build); } }, t(`lang.${l}`));
   }
 
   function select<T extends string>(options: [T, string][], value: T, testid: string, onchange: (v: T) => void): HTMLSelectElement {
@@ -1120,7 +1132,7 @@ export function mountApp(root: HTMLElement): void {
   }
 
   loadLang();
-  build();
+  carry(root, build);
   const shared = parseProblemHash(location.hash);
   if (shared) {
     const today = localDateKey();
