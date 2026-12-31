@@ -34,6 +34,7 @@ const DEALS_REFINED = 1000;
 const POOL_SIZE = 4;
 const WARMUP_DELAY_MS = 350;
 const CLUB_INSTAGRAM = "https://www.instagram.com/oamh_bridge/";
+const PITHELO_URL = "https://pithelo.com/#tools";
 const VULS: [Vul, string][] = [["none", "vul.none"], ["NS", "vul.NS"], ["EW", "vul.EW"], ["both", "vul.all"]];
 
 interface State {
@@ -1011,6 +1012,7 @@ export function mountApp(root: HTMLElement): void {
         h("div", { class: "club-text" }, h("span", { class: "club-kicker" }, t("footer.endorsed")), h("strong", { class: "club-name" }, t("footer.club"))),
         h("a", { class: "club-ig", href: CLUB_INSTAGRAM, target: "_blank", rel: "noopener noreferrer", testid: "club-instagram", "aria-label": t("footer.instagram"), title: t("footer.instagram") }, ig),
       ),
+      h("a", { class: "pithelo-link", href: PITHELO_URL, testid: "pithelo-link" }, t("footer.pithelo")),
     );
   }
 
