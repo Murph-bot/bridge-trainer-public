@@ -1,5 +1,5 @@
 {
-  "app.title": { "en": "Bridge Matey", "el": "Bridge Matey" },
+  "app.title": { "en": "Bridge Leads", "el": "Bridge Leads" },
   "app.subtitle": { "en": "Pick your opening lead and see how it rates against deals that fit the auction.", "el": "Διαλέξτε την αντάμ σας και δείτε πώς βαθμολογείται σε διανομές που ταιριάζουν στις αγορές." },
   "app.language": { "en": "Language", "el": "Γλώσσα" },
   "lang.el": { "en": "Ελληνικά", "el": "Ελληνικά" },
@@ -261,8 +261,8 @@
   "share.btn": { "en": "Share", "el": "Κοινοποίηση" },
   "share.copied": { "en": "Copied!", "el": "Αντιγράφηκε!" },
   "share.banner": { "en": "Shared by OAMH · Try this opening-lead problem", "el": "Κοινοποιήθηκε από τον ΟΑΜΗ · Δοκιμάστε αυτή την αντάμ" },
-  "share.textDaily": { "en": "Bridge Matey daily ({date}): {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey ημερήσιο ({date}): {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
-  "share.textRegular": { "en": "Bridge Matey: {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Matey: {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
+  "share.textDaily": { "en": "Bridge Leads daily ({date}): {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Leads ημερήσιο ({date}): {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
+  "share.textRegular": { "en": "Bridge Leads: {rating} leading {card} against {contract}. Shared by OAMH · Try it: {url}", "el": "Bridge Leads: {rating} με αντάμ {card} σε {contract}. Από τον ΟΑΜΗ · Δοκιμάστε το: {url}" },
 
   "principle.avoidAQxxQueen": { "en": "Avoid leading the queen from AQxx without the jack ({card}); lead fourth best or pick another suit.", "el": "Μην παίζετε τη ντάμα από AQxx χωρίς βαλέ ({card})· προτιμήστε το 4ο φύλλο ή άλλο χρώμα." },
   "principle.avoidKingWithoutQ": { "en": "Avoid leading the king ({card}) without the queen unless holding AK or partner bid the suit.", "el": "Μην παίζετε τον ρήγα ({card}) χωρίς ντάμα, εκτός αν έχετε AK ή δήλωσε το χρώμα ο συμπαίκτης." },
