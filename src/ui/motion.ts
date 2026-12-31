@@ -32,7 +32,12 @@ const marked = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<H
 function standOf(el: HTMLElement): Stand {
   const r = el.getBoundingClientRect();
   const style = getComputedStyle(el);
-  return { fill: Number(style.getPropertyValue("--fill")), x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height, opacity: style.opacity };
+  const stand = { fill: Number(style.getPropertyValue("--fill")), x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height, opacity: style.opacity };
+  if (kindOf(el) !== "pill") return stand;
+  // The highlight is the ::before layer, which may still be on its way to the button.
+  const layer = getComputedStyle(el, "::before");
+  const [top, right, bottom, left] = [layer.top, layer.right, layer.bottom, layer.left].map(parseFloat) as [number, number, number, number];
+  return { ...stand, x: stand.x + left, y: stand.y + top, width: stand.width - left - right, height: stand.height - top - bottom };
 }
 
 const onScreen = new IntersectionObserver(
